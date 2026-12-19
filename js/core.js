@@ -1,7 +1,7 @@
 // =========================================================================
-// FILMOTECA v1.0 — MÓDULO CORE (ESTADO, PERFILES, TMDB, CÁLCULO Y UI BASE)
+// FILMOTECA v1.2 — MÓDULO CORE (ESTADO, PERFIL POR MÓVIL, VOTO OCULTO, MEDIAS ESTRELLAS)
 // =========================================================================
-const APP_VERSION = 'v1.1';
+const APP_VERSION = 'v1.2';
 const GOOGLE_SHEETS_API_URL = 'PEGA_AQUI_TU_URL_EXEC';
 
 const KEYS = {
@@ -13,6 +13,7 @@ const KEYS = {
   PENDING_DELETES: 'filmoteca_pending_deletes_v1',
   PROFILES: 'filmoteca_profiles_v1',
   DRAFT: 'filmoteca_draft_v1',
+  DEVICE_USER: 'filmoteca_device_user_v1',
 };
 
 const DEFAULT_PROFILES = {
@@ -47,6 +48,7 @@ const PLACEHOLDER_GRADIENTS = [
 let movies = [];
 let pendingDeletes = [];
 let profiles = JSON.parse(JSON.stringify(DEFAULT_PROFILES));
+let deviceUser = ''; // '' | 'sebas' | 'raquel' | 'shared'
 
 let syncState = {
   mode: 'local', // 'local' | 'connecting' | 'sheets'
@@ -65,24 +67,20 @@ let syncState = {
 
 let uiState = {
   activeTab: 'catalog', // 'log' | 'diary' | 'stats' | 'catalog'
-  // Diario
   diarySearch: '',
   diaryFilter: 'all', // 'all' | 'perfect' | 'tie' | 'clash' | 'partial'
   diaryExpandedId: null,
   diaryLimit: 40,
-  // Cartelera
   catalogTab: 'watched', // 'watched' | 'watchlist' | 'all'
   catalogView: 'gallery', // 'gallery' | 'posters'
   catalogSearch: '',
-  catalogSort: 'recent', // 'recent' | 'avg_desc' | 'sebas_desc' | 'raquel_desc' | 'diff_desc' | 'az' | 'runtime_asc'
+  catalogSort: 'recent',
   catalogGenre: 'all',
-  // Registrar
   logSearchQuery: '',
   logTmdbResults: [],
   logTmdbLoading: false,
   logTmdbError: '',
-  logOpenDrawer: '', // '' | 'place' | 'proposer' | 'notes' | 'manual'
-  // Stats
+  logOpenDrawer: '',
   statsMonthScope: '6m',
   statsSelectedMonth: '',
 };
@@ -97,17 +95,18 @@ function createEmptyDraft() {
     editingId: null,
     editingCreatedAtMs: null,
     title: '',
-    status: 'watched', // 'watched' | 'watchlist'
+    status: 'watched',
     dateWatched: todayISO(),
     place: '',
     proposedBy: '',
     notes: '',
-    // Calificaciones
     ratingSebas: null,
     ratingRaquel: null,
-    // Modo Voto Oculto (Ciego)
+    soloMode: false,
+    rateBothHere: false,
+    // Modo Voto Oculto en un solo móvil (por turnos)
     blindMode: false,
-    blindTurn: 'sebas', // 'sebas' | 'raquel' | 'revealed'
+    blindTurn: 'sebas',
     blindSebasLocked: false,
     blindRaquelLocked: false,
     // Metadatos TMDB
@@ -122,6 +121,201 @@ function createEmptyDraft() {
 }
 
 let draft = createEmptyDraft();
+
+// =========================================================================
+// PERFIL DE DISPOSITIVO Y LÓGICA DE VOTO OCULTO ENTRE MÓVILES
+// =========================================================================
+function getOtherUserKey(who) {
+  if (who === 'sebas') return 'raquel';
+  if (who === 'raquel') return 'sebas';
+  return '';
+}
+
+function setDeviceUser(val) {
+  const clean = (val === 'sebas' || val === 'raquel' || val === 'shared') ? val : '';
+  deviceUser = clean;
+  try { localStorage.setItem(KEYS.DEVICE_USER, clean); } catch (e) {}
+  renderDeviceUserBadge();
+  updateHeaderSubtitle();
+  renderActiveTab();
+}
+
+function renderDeviceUserBadge() {
+  const badge = document.getElementById('header-user-badge');
+  const btn = document.getElementById('btn-device-user');
+  if (!badge || !btn) return;
+  if (deviceUser === 'sebas' || deviceUser === 'raquel') {
+    const p = profiles[deviceUser];
+    badge.textContent = p.initials;
+    badge.style.background = p.color;
+    badge.style.color = '#FFFFFF';
+    btn.title = `Este móvil es de ${p.name} (toca para cambiar)`;
+  } else if (deviceUser === 'shared') {
+    badge.textContent = '2';
+    badge.style.background = 'rgba(245, 158, 11, 0.34)';
+    badge.style.color = '#FEF3C7';
+    btn.title = 'Modo compartido (toca para cambiar)';
+  } else {
+    badge.textContent = '?';
+    badge.style.background = 'rgba(255, 255, 255, 0.16)';
+    badge.style.color = '#FDE68A';
+    btn.title = 'Elige quién usa este móvil';
+  }
+}
+
+function getMovieVoteState(m) {
+  const hasSebas = clampRating(m?.ratingSebas) !== null;
+  const hasRaquel = clampRating(m?.ratingRaquel) !== null;
+  const bothVoted = hasSebas && hasRaquel;
+  const noneVoted = !hasSebas && !hasRaquel;
+  const isSolo = Boolean(m?.soloMode || m?.meta?.soloMode);
+  const singleVoter = (hasSebas !== hasRaquel) ? (hasSebas ? 'sebas' : 'raquel') : null;
+  const missingVoter = singleVoter ? getOtherUserKey(singleVoter) : null;
+
+  // Solo se oculta cuando está marcada como Vista, tiene exactamente 1 nota y NO está marcada en modo solitario
+  const isBlindPending = Boolean(m && m.status === 'watched' && !isSolo && singleVoter !== null);
+  const hideSebas = Boolean(isBlindPending && singleVoter === 'sebas' && deviceUser !== 'sebas');
+  const hideRaquel = Boolean(isBlindPending && singleVoter === 'raquel' && deviceUser !== 'raquel');
+  const isHiddenForMe = hideSebas || hideRaquel;
+  const waitingOnOther = Boolean(isBlindPending && deviceUser === singleVoter);
+  const needsMyVote = Boolean(isBlindPending && deviceUser === missingVoter);
+
+  return {
+    hasSebas,
+    hasRaquel,
+    bothVoted,
+    noneVoted,
+    isSolo,
+    singleVoter,
+    missingVoter,
+    isBlindPending,
+    hideSebas,
+    hideRaquel,
+    isHiddenForMe,
+    waitingOnOther,
+    needsMyVote,
+  };
+}
+
+function renderDevicePickerBannerHtml() {
+  if (deviceUser) return '';
+  return `
+    <div class="card-pro p-3.5 space-y-2.5 anim-in" style="border-color:rgba(217,119,6,0.42); background:linear-gradient(135deg, rgba(245,158,11,0.08) 0%, var(--surface) 60%);">
+      <div class="flex items-start justify-between gap-2">
+        <div class="min-w-0">
+          <div class="font-display text-xs sm:text-sm font-extrabold text-ink">¿Quién usa este móvil?</div>
+          <p class="text-[11px] text-inkMuted leading-snug mt-0.5">
+            Elige tu perfil una vez para ocultar automáticamente la nota del otro hasta que los dos votéis.
+          </p>
+        </div>
+      </div>
+      <div class="grid grid-cols-3 gap-1.5">
+        <button type="button" data-action="set-device-user" data-who="sebas"
+          class="btn-tap py-2 px-2 rounded-xl text-xs font-extrabold text-white flex items-center justify-center gap-1.5"
+          style="background:${profiles.sebas.color};">
+          <span>Soy ${esc(profiles.sebas.name)}</span>
+        </button>
+        <button type="button" data-action="set-device-user" data-who="raquel"
+          class="btn-tap py-2 px-2 rounded-xl text-xs font-extrabold text-white flex items-center justify-center gap-1.5"
+          style="background:${profiles.raquel.color};">
+          <span>Soy ${esc(profiles.raquel.name)}</span>
+        </button>
+        <button type="button" data-action="set-device-user" data-who="shared"
+          class="btn-tap btn-secondary-pro py-2 px-2 rounded-xl text-[11px] font-bold">
+          Compartido
+        </button>
+      </div>
+    </div>
+  `;
+}
+
+function openDeviceUserModal() {
+  const opts = [
+    {
+      id: 'sebas',
+      title: `Móvil de ${profiles.sebas.name}`,
+      desc: `Al registrar ves tu nota primero y ocultas la de ${profiles.raquel.name} hasta que ambos votéis.`,
+      badge: renderAvatarHtml('sebas', 'w-9 h-9 text-xs'),
+    },
+    {
+      id: 'raquel',
+      title: `Móvil de ${profiles.raquel.name}`,
+      desc: `Al registrar ves tu nota primero y ocultas la de ${profiles.sebas.name} hasta que ambos votéis.`,
+      badge: renderAvatarHtml('raquel', 'w-9 h-9 text-xs'),
+    },
+    {
+      id: 'shared',
+      title: 'Modo compartido (1 móvil)',
+      desc: 'Para votar los dos desde el mismo dispositivo usando el modo por turnos.',
+      badge: `<span class="w-9 h-9 rounded-full inline-flex items-center justify-center font-display text-xs font-extrabold text-amber-700 shrink-0" style="background:rgba(245,158,11,0.20); border:1px solid rgba(217,119,6,0.35);">2×</span>`,
+    },
+  ];
+
+  openModal({
+    title: '¿Quién usa este móvil?',
+    subtitle: 'Se guarda solo en este dispositivo',
+    bodyHtml: `
+      <div class="space-y-2">
+        ${opts.map((o) => `
+          <button type="button" data-pick-device-user="${o.id}"
+            class="btn-tap w-full p-3 rounded-2xl border text-left flex items-center gap-3 ${deviceUser === o.id ? 'bg-surfaceAlt' : 'bg-white'}"
+            style="${deviceUser === o.id ? 'border-color:var(--accent); box-shadow:0 0 0 2px var(--accent-soft);' : ''}">
+            ${o.badge}
+            <div class="min-w-0 flex-1">
+              <div class="font-display text-sm font-extrabold text-ink">${esc(o.title)}</div>
+              <div class="text-[11px] text-inkMuted leading-snug mt-0.5">${esc(o.desc)}</div>
+            </div>
+            ${deviceUser === o.id ? `<span class="text-crimson font-extrabold shrink-0">✓</span>` : ''}
+          </button>
+        `).join('')}
+      </div>
+    `,
+    actions: [{ label: 'Cerrar' }],
+  });
+
+  document.getElementById('modal-body').onclick = (e) => {
+    const b = e.target.closest('[data-pick-device-user]');
+    if (!b) return;
+    const picked = b.dataset.pickDeviceUser;
+    closeModal();
+    setDeviceUser(picked);
+    const label = picked === 'shared' ? 'Modo compartido' : `Perfil: ${profiles[picked].name}`;
+    showToast(label, 'success');
+  };
+}
+
+// =========================================================================
+// ESTRELLAS INTERACTIVAS DE 0.5 EN 0.5 (SVG PURO SIN CONFLICTOS EN SAFARI)
+// =========================================================================
+const STAR_PATH_FULL = 'M12 2.2 L14.95 8.18 L21.55 9.14 L16.77 13.79 L17.9 20.36 L12 17.26 L6.1 20.36 L7.23 13.79 L2.45 9.14 L9.05 8.18 Z';
+const STAR_PATH_HALF = 'M12 2.2 L9.05 8.18 L2.45 9.14 L7.23 13.79 L6.1 20.36 L12 17.26 Z';
+
+function renderHalfStarPickerHtml(personKey, scoreVal, colorHex, actionName = 'set-score') {
+  const hasVal = scoreVal !== null && scoreVal !== undefined;
+  const val = hasVal ? Number(scoreVal) : 0;
+
+  return [1, 2, 3, 4, 5].map((star) => {
+    const diff = val - (star - 1);
+    const isFull = hasVal && diff >= 0.78;
+    const isHalf = hasVal && !isFull && diff >= 0.25;
+    const halfVal = (star - 0.5).toFixed(1);
+    const fullVal = star.toFixed(1);
+
+    return `
+      <div class="half-star-slot">
+        <svg class="w-7 h-7 pointer-events-none" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="${STAR_PATH_FULL}" fill="rgba(130, 130, 140, 0.24)" />
+          ${isFull ? `<path d="${STAR_PATH_FULL}" fill="${colorHex}" />` : ''}
+          ${isHalf ? `<path d="${STAR_PATH_HALF}" fill="${colorHex}" />` : ''}
+        </svg>
+        <button type="button" data-log-action="${actionName}" data-who="${personKey}" data-val="${halfVal}"
+          class="half-star-hit is-left" aria-label="${halfVal} estrellas" title="Poner ${halfVal}"></button>
+        <button type="button" data-log-action="${actionName}" data-who="${personKey}" data-val="${fullVal}"
+          class="half-star-hit is-right" aria-label="${fullVal} estrellas" title="Poner ${fullVal}"></button>
+      </div>
+    `;
+  }).join('');
+}
 
 // =========================================================================
 // UTILIDADES DE FORMATO Y CÁLCULO DE NOTAS
@@ -171,7 +365,6 @@ function computeAverageRating(rSebas, rRaquel) {
   const vals = [s, r].filter((v) => v !== null);
   if (vals.length === 0) return null;
   const raw = vals.reduce((a, b) => a + b, 0) / vals.length;
-  // Redondeo half-up a 1 decimal (idéntico a Notion)
   return Math.floor(raw * 10 + 0.5) / 10;
 }
 
@@ -279,7 +472,7 @@ function renderMoviePosterFallbackHtml(movie, compact = false) {
 }
 
 // =========================================================================
-// PERSISTENCIA LOCAL
+// PERSISTENCIA LOCAL Y GUARDADO INDIVIDUAL EN SHEETS
 // =========================================================================
 function normalizeMovieRecord(raw) {
   const rS = clampRating(raw.ratingSebas);
@@ -288,6 +481,10 @@ function normalizeMovieRecord(raw) {
   const genres = Array.isArray(raw.genres)
     ? raw.genres.map((g) => String(g).trim()).filter(Boolean)
     : String(raw.genres || '').split(',').map((g) => g.trim()).filter(Boolean);
+  const soloMode = Boolean(raw.soloMode || (raw.meta && raw.meta.soloMode));
+  const meta = { ...(raw.meta && typeof raw.meta === 'object' ? raw.meta : {}) };
+  if (soloMode) meta.soloMode = true;
+  else delete meta.soloMode;
 
   return {
     id: String(raw.id || makeMovieSlug(raw.title || 'peli')),
@@ -309,12 +506,57 @@ function normalizeMovieRecord(raw) {
     overview: String(raw.overview || '').trim(),
     createdAtMs: Number(raw.createdAtMs) || Date.now(),
     updatedAtMs: Number(raw.updatedAtMs) || Number(raw.createdAtMs) || Date.now(),
+    soloMode,
+    meta,
     source: raw.source || 'local',
     pendingSync: Boolean(raw.pendingSync),
   };
 }
 
+async function persistSingleMovieRecord(record) {
+  const clean = normalizeMovieRecord({
+    ...record,
+    updatedAtMs: Date.now(),
+    source: syncState.connected ? 'sheets' : 'local',
+    pendingSync: !syncState.connected && Boolean(syncState.apiUrl || getSavedSheetsUrl()),
+  });
+
+  try {
+    if (syncState.connected && syncState.apiUrl) {
+      await fetchSheetsJson(syncState.apiUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: 'upsert',
+          pin: syncState.pin || '',
+          movie: { ...clean, source: 'sheets', pendingSync: false },
+        }),
+      });
+      clean.source = 'sheets';
+      clean.pendingSync = false;
+    }
+  } catch (err) {
+    clean.pendingSync = true;
+    activateLocalMode('Sin conexión. Cambio guardado en cola offline.');
+  }
+
+  const idx = movies.findIndex((m) => m.id === clean.id);
+  if (idx >= 0) movies[idx] = clean;
+  else movies.unshift(clean);
+  saveMoviesLocal();
+  renderSyncBadge();
+  updateHeaderSubtitle();
+  return clean;
+}
+
 function loadLocalData() {
+  try {
+    const rawUser = localStorage.getItem(KEYS.DEVICE_USER);
+    if (rawUser === 'sebas' || rawUser === 'raquel' || rawUser === 'shared') {
+      deviceUser = rawUser;
+    }
+  } catch (e) {}
+
   try {
     const rawProf = localStorage.getItem(KEYS.PROFILES);
     if (rawProf) {
@@ -389,8 +631,31 @@ function getPendingSyncCount() {
   return unsynced + pendingDeletes.length;
 }
 
+function getMissingSeedMovies() {
+  if (!Array.isArray(window.FILMOTECA_SEED_MOVIES)) return [];
+  const existingIds = new Set(movies.map((m) => m.id));
+  const existingTitles = new Set(movies.map((m) => normStr(m.title)));
+  return window.FILMOTECA_SEED_MOVIES.filter((sm) => {
+    if (existingIds.has(sm.id)) return false;
+    if (existingTitles.has(normStr(sm.title))) return false;
+    return true;
+  });
+}
+
+function restoreMissingSeedMovies() {
+  const missing = getMissingSeedMovies();
+  if (missing.length === 0) return 0;
+  const restored = missing.map((sm) => normalizeMovieRecord({ ...sm, source: 'seed', pendingSync: true }));
+  movies = [...movies, ...restored];
+  const restoredIds = new Set(restored.map((m) => m.id));
+  pendingDeletes = pendingDeletes.filter((id) => !restoredIds.has(id));
+  savePendingDeletesLocal();
+  saveMoviesLocal();
+  return restored.length;
+}
+
 // =========================================================================
-// CLIENTE TMDB (VÍA PUENTE APPS SCRIPT O CLAVE DIRECTA LOCAL)
+// CLIENTE TMDB
 // =========================================================================
 function getSavedTmdbKey() {
   try { return (localStorage.getItem(KEYS.TMDB_KEY) || '').trim(); } catch (e) { return ''; }
@@ -404,7 +669,6 @@ async function searchTmdbMovies(query) {
   const q = String(query || '').trim();
   if (!q) return [];
 
-  // 1) Si Apps Script tiene TMDB_API_KEY configurado, usamos el puente seguro
   const sheetsUrl = syncState.apiUrl || getSavedSheetsUrl();
   if (sheetsUrl && syncState.serverTmdbEnabled) {
     const sep = sheetsUrl.includes('?') ? '&' : '?';
@@ -413,7 +677,6 @@ async function searchTmdbMovies(query) {
     return Array.isArray(data.results) ? data.results : [];
   }
 
-  // 2) Fallback: clave directa de TMDB guardada localmente en el dispositivo
   const key = syncState.tmdbKey || getSavedTmdbKey();
   if (!key) {
     throw new Error('Configura tu clave de TMDB en la nube (arriba a la derecha) para autocompletar portadas.');
@@ -631,36 +894,13 @@ function updateHeaderSubtitle(tabName = uiState.activeTab) {
   if (!el) return;
   const watchedCount = movies.filter((m) => m.status === 'watched').length;
   const watchCount = movies.filter((m) => m.status === 'watchlist').length;
+  const pendingMyVote = movies.filter((m) => getMovieVoteState(m).needsMyVote).length;
+  const whoSuffix = (deviceUser === 'sebas' || deviceUser === 'raquel') ? ` · ${profiles[deviceUser].name}` : '';
   const map = {
-    log: draft.editingId ? `Editando · ${draft.title || 'Película'}` : 'Registrar o añadir a Por ver',
-    diary: `${watchedCount} ${watchedCount === 1 ? 'película vista' : 'películas vistas'}`,
+    log: draft.editingId ? `Editando · ${draft.title || 'Película'}` : `Registrar o Por ver${whoSuffix}`,
+    diary: pendingMyVote > 0 ? `${watchedCount} vistas · ${pendingMyVote} por puntuar` : `${watchedCount} ${watchedCount === 1 ? 'película vista' : 'películas vistas'}`,
     stats: `Afinidad y récords · ${profiles.sebas.name} & ${profiles.raquel.name}`,
-    catalog: `${watchedCount} vistas · ${watchCount} por ver`,
+    catalog: `${watchedCount} vistas · ${watchCount} por ver${whoSuffix}`,
   };
   el.textContent = map[tabName] || 'Diario de Cine';
-}
-
-
-function getMissingSeedMovies() {
-  if (!Array.isArray(window.FILMOTECA_SEED_MOVIES)) return [];
-  const existingIds = new Set(movies.map((m) => m.id));
-  const existingTitles = new Set(movies.map((m) => normStr(m.title)));
-  return window.FILMOTECA_SEED_MOVIES.filter((sm) => {
-    if (existingIds.has(sm.id)) return false;
-    if (existingTitles.has(normStr(sm.title))) return false;
-    return true;
-  });
-}
-
-function restoreMissingSeedMovies() {
-  const missing = getMissingSeedMovies();
-  if (missing.length === 0) return 0;
-  const restored = missing.map((sm) => normalizeMovieRecord({ ...sm, source: 'seed', pendingSync: true }));
-  movies = [...movies, ...restored];
-  // Quita de pendingDeletes si alguno estaba ahí por error
-  const restoredIds = new Set(restored.map((m) => m.id));
-  pendingDeletes = pendingDeletes.filter((id) => !restoredIds.has(id));
-  savePendingDeletesLocal();
-  saveMoviesLocal();
-  return restored.length;
 }

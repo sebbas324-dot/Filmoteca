@@ -330,6 +330,11 @@ async function shareOrDownloadPng(canvas, filename, title, forceDownload = false
 async function openShareMoviePngModal(movieId) {
   const m = movies.find((x) => x.id === movieId);
   if (!m) return;
+  if (getMovieVoteState(m).isHiddenForMe) {
+    showToast('Puntúa primero para revelar y generar la tarjeta PNG', 'gold');
+    openMovieDetailModal(movieId);
+    return;
+  }
   let theme = document.documentElement.classList.contains('dark') ? 'dark' : 'light';
   const img = await loadCorsImage(m.backdropUrl || m.posterUrl);
   const safeSlug = normStr(m.title).replace(/[^a-z0-9]+/g, '_') || 'pelicula';

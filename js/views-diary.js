@@ -1,5 +1,5 @@
 // =========================================================================
-// FILMOTECA v1.0 — TAB 2: DIARIO CRONOLÓGICO DE PELÍCULAS VISTAS
+// FILMOTECA v1.2 — TAB 2: DIARIO CRONOLÓGICO CON VOTO OCULTO
 // =========================================================================
 function renderDiaryTab() {
   const container = document.getElementById('view-diary');
@@ -11,16 +11,18 @@ function renderDiaryTab() {
 
   const q = normStr(uiState.diarySearch);
   const f = uiState.diaryFilter || 'all';
+  const partialCount = watched.filter((m) => m.ratingSebas === null || m.ratingRaquel === null).length;
 
   const filtered = watched.filter((m) => {
-    if (f === 'perfect' && !isDoubleFive(m)) return false;
+    const vs = getMovieVoteState(m);
+    if (f === 'perfect' && (vs.isHiddenForMe || !isDoubleFive(m))) return false;
     if (f === 'tie') {
       const d = getRatingDiff(m);
-      if (d === null || d !== 0) return false;
+      if (vs.isHiddenForMe || d === null || d !== 0) return false;
     }
     if (f === 'clash') {
       const d = getRatingDiff(m);
-      if (d === null || d < 0.7) return false;
+      if (vs.isHiddenForMe || d === null || d < 0.7) return false;
     }
     if (f === 'partial' && (m.ratingSebas !== null && m.ratingRaquel !== null)) return false;
     if (q) {
@@ -33,7 +35,6 @@ function renderDiaryTab() {
   const visible = filtered.slice(0, uiState.diaryLimit);
   const remaining = Math.max(0, filtered.length - visible.length);
 
-  // Agrupar por mes (YYYY-MM)
   const monthGroups = [];
   visible.forEach((m) => {
     const ym = m.dateWatched ? m.dateWatched.slice(0, 7) : 'sin-fecha';
@@ -47,10 +48,10 @@ function renderDiaryTab() {
 
   const filterChips = [
     { id: 'all',     label: `Todas (${watched.length})` },
+    { id: 'partial', label: partialCount > 0 ? `🔒 Falta 1 nota (${partialCount})` : 'Falta 1 nota' },
     { id: 'perfect', label: '★ 5.0 Doble' },
     { id: 'tie',     label: 'Acuerdos' },
     { id: 'clash',   label: 'Polémicas Δ' },
-    { id: 'partial', label: 'Falta 1 nota' },
   ];
 
   const groupsHtml = monthGroups.length > 0 ? monthGroups.map((grp) => {
@@ -80,7 +81,8 @@ function renderDiaryTab() {
   `;
 
   container.innerHTML = `
-    <!-- Buscador y filtros rápidos -->
+    ${renderDevicePickerBannerHtml()}
+
     <div class="space-y-2.5">
       <div class="relative">
         <svg class="w-4 h-4 text-inkMuted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
@@ -91,7 +93,7 @@ function renderDiaryTab() {
       <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
         ${filterChips.map((c) => `
           <button type="button" data-diary-filter="${c.id}"
-            class="btn-tap chip-pill ${f === c.id ? 'is-active' : ''}">${esc(c.label)}</button>
+            class="btn-tap chip-pill ${c.id === 'partial' && partialCount > 0 ? 'is-gold' : ''} ${f === c.id ? 'is-active' : ''}">${esc(c.label)}</button>
         `).join('')}
       </div>
     </div>
@@ -121,17 +123,21 @@ function renderDiaryTab() {
 }
 
 function renderDiaryMovieRowHtml(m) {
+  const vs = getMovieVoteState(m);
   const isExp = uiState.diaryExpandedId === m.id;
-  const diff = getRatingDiff(m);
-  const sPct = m.ratingSebas !== null ? Math.round((m.ratingSebas / 5) * 100) : 0;
-  const rPct = m.ratingRaquel !== null ? Math.round((m.ratingRaquel / 5) * 100) : 0;
-  const double5 = isDoubleFive(m);
+  const double5 = !vs.isHiddenForMe && isDoubleFive(m);
+
+  let rightBadgeHtml = `<span class="score-badge ${getScoreBadgeClass(m.ratingAvg)} shrink-0"><span class="star-glyph">★</span> ${fmtScore(m.ratingAvg)}</span>`;
+  if (vs.isHiddenForMe) {
+    rightBadgeHtml = `<span class="score-badge is-high shrink-0">🔒 ${vs.needsMyVote ? 'Votar' : 'Oculta'}</span>`;
+  } else if (vs.waitingOnOther) {
+    rightBadgeHtml = `<span class="score-badge is-mid shrink-0">⏳ ${esc(profiles[vs.missingVoter].initials)}</span>`;
+  }
 
   return `
-    <article class="diary-card ${isExp ? 'is-expanded' : ''}" style="${double5 ? 'border-color:rgba(217,119,6,0.42);' : ''}">
-      <div class="p-3 cursor-pointer" data-action="toggle-diary-card" data-id="${esc(m.id)}">
+    <article class="diary-card ${isExp ? 'is-expanded' : ''}" style="${double5 ? 'border-color:rgba(217,119,6,0.42);' : (vs.needsMyVote ? 'border-color:rgba(217,119,6,0.38);' : '')}">
+      <div class="p-3 cursor-pointer" data-action="${vs.needsMyVote ? 'open-movie-detail' : 'toggle-diary-card'}" data-id="${esc(m.id)}">
         <div class="flex items-center gap-3">
-          <!-- Mini póster -->
           <div class="w-11 rounded-xl overflow-hidden shrink-0 border" style="aspect-ratio:2/3;">
             ${m.posterUrl
               ? `<img src="${esc(m.posterUrl)}" alt="" loading="lazy" class="w-full h-full object-cover" />`
@@ -149,41 +155,22 @@ function renderDiaryMovieRowHtml(m) {
                   ${esc(formatDisplayDate(m.dateWatched))}${m.place ? ` · ${esc(m.place)}` : ''}${m.runtime ? ` · ${formatRuntime(m.runtime)}` : ''}
                 </div>
               </div>
-              <span class="score-badge ${getScoreBadgeClass(m.ratingAvg)} shrink-0">
-                <span class="star-glyph">★</span> ${fmtScore(m.ratingAvg)}
-              </span>
+              ${rightBadgeHtml}
             </div>
 
-            <!-- Barras paralelas Sebas y Raquel -->
-            <div class="grid grid-cols-2 gap-2.5 pt-0.5">
-              <div class="space-y-1">
-                <div class="flex items-center justify-between text-[10px] font-bold">
-                  <span class="text-inkMuted truncate">${esc(profiles.sebas.name)}</span>
-                  <span class="font-mono-num" style="color:${profiles.sebas.color};">${fmtScore(m.ratingSebas)}</span>
-                </div>
-                <div class="score-bar-track"><div class="score-bar-fill" style="width:${sPct}%; background:${profiles.sebas.color};"></div></div>
-              </div>
-              <div class="space-y-1">
-                <div class="flex items-center justify-between text-[10px] font-bold">
-                  <span class="text-inkMuted truncate">${esc(profiles.raquel.name)}</span>
-                  <span class="font-mono-num" style="color:${profiles.raquel.color};">${fmtScore(m.ratingRaquel)}</span>
-                </div>
-                <div class="score-bar-track"><div class="score-bar-fill" style="width:${rPct}%; background:${profiles.raquel.color};"></div></div>
-              </div>
-            </div>
+            ${renderDualScoreBarsHtml(m, vs, true)}
           </div>
         </div>
 
         ${m.notes ? `<p class="mt-2 text-[11.5px] italic text-inkMuted line-clamp-2 pl-2" style="border-left:2px solid var(--accent);">"${esc(m.notes)}"</p>` : ''}
       </div>
 
-      <!-- Acciones plegables -->
       <div class="drawer-collapse ${isExp ? 'is-open' : ''}">
         <div class="drawer-collapse-inner">
           <div class="px-3 pb-2.5 pt-2 border-t grid grid-cols-4 gap-1">
             <button type="button" data-action="open-movie-detail" data-id="${esc(m.id)}" class="action-btn-row btn-tap">
               <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></svg>
-              <span>Ficha</span>
+              <span>${vs.isHiddenForMe ? 'Votar' : 'Ficha'}</span>
             </button>
             <button type="button" data-action="share-movie-png" data-id="${esc(m.id)}" class="action-btn-row btn-tap">
               <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>

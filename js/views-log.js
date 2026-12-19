@@ -1,11 +1,14 @@
 // =========================================================================
-// FILMOTECA v1.1 — TAB 1: REGISTRAR / PUNTUAR (ESTRELLAS + SLIDER + VOTO OCULTO POR TURNOS)
+// FILMOTECA v1.2 — TAB 1: REGISTRAR / PUNTUAR (MEDIAS ESTRELLAS 0.5 + VOTO OCULTO)
 // =========================================================================
 let _tmdbSearchTimer = null;
 
 function startEditingMovie(movieId, { forceWatched = false } = {}) {
   const m = movies.find((x) => x.id === movieId);
   if (!m) return;
+  const vs = getMovieVoteState(m);
+  const bothPresent = m.ratingSebas !== null && m.ratingRaquel !== null;
+
   draft = {
     editingId: m.id,
     editingCreatedAtMs: m.createdAtMs,
@@ -17,6 +20,8 @@ function startEditingMovie(movieId, { forceWatched = false } = {}) {
     notes: m.notes || '',
     ratingSebas: m.ratingSebas,
     ratingRaquel: m.ratingRaquel,
+    soloMode: Boolean(m.soloMode),
+    rateBothHere: Boolean(bothPresent && !vs.isHiddenForMe),
     blindMode: false,
     blindTurn: 'sebas',
     blindSebasLocked: false,
@@ -78,25 +83,6 @@ async function applyTmdbPickToDraft(item) {
   }
 }
 
-function renderStarButtonsHtml(personKey, scoreVal, colorHex) {
-  const hasVal = scoreVal !== null && scoreVal !== undefined;
-  const val = hasVal ? Number(scoreVal) : 0;
-  return [1, 2, 3, 4, 5].map((star) => {
-    const filled = hasVal && val >= star - 0.05;
-    const half = hasVal && !filled && val >= star - 0.65;
-    const col = filled ? colorHex : (half ? colorHex : 'rgba(128,128,136,0.28)');
-    const opacity = half ? '0.52' : '1';
-    return `
-      <button type="button" data-log-action="set-score" data-who="${personKey}" data-val="${star}"
-        class="btn-tap star-pick-btn" aria-label="${star} estrellas" title="Poner ${star}.0">
-        <svg class="w-6 h-6" viewBox="0 0 24 24" fill="${col}" style="opacity:${opacity}; transition:fill 0.14s ease, transform 0.14s ease;">
-          <path d="M12 2.4l2.92 5.92 6.53.95-4.72 4.6 1.11 6.5L12 17.3l-5.84 3.07 1.11-6.5-4.72-4.6 6.53-.95L12 2.4z"/>
-        </svg>
-      </button>
-    `;
-  }).join('');
-}
-
 function renderModernVoterCard(personKey, label, scoreVal, colorHex, { turnHint = '', sealLabel = '' } = {}) {
   const hasVal = scoreVal !== null && scoreVal !== undefined;
   const numVal = hasVal ? Number(scoreVal) : 0;
@@ -104,7 +90,6 @@ function renderModernVoterCard(personKey, label, scoreVal, colorHex, { turnHint 
 
   return `
     <div class="voter-box space-y-2.5" style="--voter-col:${colorHex};">
-      <!-- Fila 1: Avatar + Nombre + Stepper limpio -->
       <div class="flex items-center justify-between gap-2">
         <div class="flex items-center gap-2 min-w-0">
           ${renderAvatarHtml(personKey, 'w-7 h-7 text-[10px]')}
@@ -126,18 +111,18 @@ function renderModernVoterCard(personKey, label, scoreVal, colorHex, { turnHint 
         </div>
       </div>
 
-      <!-- Fila 2: Estrellas interactivas + Limpiar -->
+      <!-- Fila 2: Medias estrellas interactivas (0.5 en 0.5) -->
       <div class="flex items-center justify-between gap-2">
-        <div class="flex items-center gap-1" id="log-stars-${personKey}">
-          ${renderStarButtonsHtml(personKey, scoreVal, colorHex)}
+        <div class="flex items-center gap-0.5" id="log-stars-${personKey}">
+          ${renderHalfStarPickerHtml(personKey, scoreVal, colorHex, 'set-score')}
         </div>
         ${hasVal && !sealLabel ? `
           <button type="button" data-log-action="clear-score" data-who="${personKey}"
             class="btn-tap text-[10.5px] font-bold text-inkMuted px-1.5 py-0.5 rounded-md">Quitar</button>
-        ` : `<span class="font-mono-num text-[10px] text-inkMuted">${hasVal ? `${numVal.toFixed(1)} / 5.0` : 'Toca ★ o desliza'}</span>`}
+        ` : `<span class="font-mono-num text-[10px] text-inkMuted">0.5 en ★ · 0.1 barra</span>`}
       </div>
 
-      <!-- Fila 3: Slider con barra de progreso rellena en color -->
+      <!-- Fila 3: Slider decimal (0.1 en 0.1) -->
       <div class="pt-0.5">
         <input type="range" min="0" max="5" step="0.1" value="${numVal}"
           data-score-slider="${personKey}"
@@ -155,20 +140,24 @@ function renderModernVoterCard(personKey, label, scoreVal, colorHex, { turnHint 
   `;
 }
 
-function renderSealedTicketRow(personKey, label) {
+function renderSealedTicketRow(personKey, label, { lockedByOther = false } = {}) {
   return `
     <div class="blind-ticket is-locked flex items-center justify-between gap-2.5" style="padding:0.65rem 0.85rem;">
       <div class="flex items-center gap-2 min-w-0">
         ${renderAvatarHtml(personKey, 'w-7 h-7 text-[9.5px]')}
         <div class="min-w-0">
           <div class="font-display text-xs sm:text-sm font-extrabold text-ink leading-tight">${esc(label)}</div>
-          <div class="font-mono-num text-[10px] font-bold text-emerald">✓ Voto sellado en secreto</div>
+          <div class="font-mono-num text-[10px] font-bold text-emerald">
+            ${lockedByOther ? '🔒 Nota secreta · se revela al guardar la tuya' : '✓ Voto sellado en secreto'}
+          </div>
         </div>
       </div>
-      <button type="button" data-log-action="unlock-blind" data-who="${personKey}"
-        class="btn-tap btn-secondary-pro px-2.5 py-1 rounded-lg text-[10.5px] font-bold shrink-0">
-        Cambiar
-      </button>
+      ${lockedByOther ? `<span class="font-mono-num text-xs font-extrabold text-gold shrink-0">?.?</span>` : `
+        <button type="button" data-log-action="unlock-blind" data-who="${personKey}"
+          class="btn-tap btn-secondary-pro px-2.5 py-1 rounded-lg text-[10.5px] font-bold shrink-0">
+          Cambiar
+        </button>
+      `}
     </div>
   `;
 }
@@ -195,6 +184,11 @@ function renderLogTab() {
     ? Math.round(Math.abs(draft.ratingSebas - draft.ratingRaquel) * 10) / 10
     : null;
   const tmdbReady = isTmdbReady();
+
+  // Comprobar si estamos editando una película donde la OTRA persona ya votó en secreto
+  const editingMovie = draft.editingId ? movies.find((m) => m.id === draft.editingId) : null;
+  const editingVs = editingMovie ? getMovieVoteState(editingMovie) : null;
+  const isEditingHiddenOther = Boolean(editingVs && editingVs.isHiddenForMe);
 
   const mediaPreviewHtml = draft.title ? `
     <div class="flex items-center gap-3 p-2.5 rounded-2xl bg-surfaceAlt border">
@@ -240,12 +234,29 @@ function renderLogTab() {
 
   let scoringSectionHtml = '';
   if (isWatched) {
-    const blindActive = Boolean(draft.blindMode);
+    const hasPersonalProfile = deviceUser === 'sebas' || deviceUser === 'raquel';
+    const otherKey = getOtherUserKey(deviceUser);
+    const blindActive = Boolean(draft.blindMode) && !isEditingHiddenOther;
     let scoreBodyHtml = '';
+    let showAvgNow = false;
 
-    if (blindActive) {
+    if (isEditingHiddenOther) {
+      // Editando una peli donde el otro ya votó: NO mostrar la nota del otro
+      const myKey = hasPersonalProfile ? deviceUser : editingVs.missingVoter;
+      const hiddenKey = editingVs.singleVoter;
+      scoreBodyHtml = `
+        <div class="space-y-2.5">
+          ${renderSealedTicketRow(hiddenKey, profiles[hiddenKey].name, { lockedByOther: true })}
+          ${renderModernVoterCard(myKey, profiles[myKey].name, myKey === 'sebas' ? draft.ratingSebas : draft.ratingRaquel, profiles[myKey].color, {
+            turnHint: 'Pon tu nota y guarda para revelar ambas',
+          })}
+        </div>
+      `;
+    } else if (blindActive) {
+      // Voto oculto en un solo móvil (por turnos)
       const bothLocked = draft.blindSebasLocked && draft.blindRaquelLocked;
       if (draft.blindTurn === 'revealed') {
+        showAvgNow = avg !== null;
         scoreBodyHtml = `
           <div class="hero-cinema p-4 text-center space-y-2.5 anim-in">
             <div class="hero-top-rail"></div>
@@ -279,7 +290,6 @@ function renderLogTab() {
           </div>
         `;
       } else if (!draft.blindSebasLocked) {
-        // Turno 1: Solo Sebas a la vista
         scoreBodyHtml = `
           <div class="space-y-2">
             ${renderModernVoterCard('sebas', profiles.sebas.name, draft.ratingSebas, profiles.sebas.color, {
@@ -292,7 +302,6 @@ function renderLogTab() {
           </div>
         `;
       } else {
-        // Turno 2: Sebas sellado, solo Raquel a la vista
         scoreBodyHtml = `
           <div class="space-y-2">
             ${renderSealedTicketRow('sebas', profiles.sebas.name)}
@@ -303,17 +312,47 @@ function renderLogTab() {
           </div>
         `;
       }
+    } else if (hasPersonalProfile && !draft.rateBothHere) {
+      // Modo 2 móviles: muestra primero SOLO TU tarjeta; tu nota quedará oculta para el otro hasta que vote
+      const myScore = deviceUser === 'sebas' ? draft.ratingSebas : draft.ratingRaquel;
+      showAvgNow = myScore !== null && Boolean(draft.soloMode);
+      scoreBodyHtml = `
+        <div class="space-y-2.5">
+          ${renderModernVoterCard(deviceUser, `Tu nota (${profiles[deviceUser].name})`, myScore, profiles[deviceUser].color, {
+            turnHint: draft.soloMode
+              ? 'Modo solitario · la nota será visible directamente'
+              : `🔒 Quedará oculta para ${profiles[otherKey].name} hasta que vote`,
+          })}
+          <div class="flex items-center justify-between gap-2 px-0.5">
+            <button type="button" data-log-action="toggle-solo"
+              class="btn-tap chip-pill ${draft.soloMode ? 'is-active' : ''}" style="height:28px; font-size:11px;">
+              ${draft.soloMode ? '✓ Solo la vi yo' : '¿Solo la vi yo?'}
+            </button>
+            <button type="button" data-log-action="toggle-rate-both"
+              class="btn-tap text-[11px] font-bold text-crimson">
+              Puntuar los dos aquí →
+            </button>
+          </div>
+        </div>
+      `;
     } else {
-      // Modo normal: limpio y compacto
+      // Modo ambos en el mismo móvil
+      showAvgNow = avg !== null;
       scoreBodyHtml = `
         <div class="space-y-2.5">
           ${renderModernVoterCard('sebas', profiles.sebas.name, draft.ratingSebas, profiles.sebas.color)}
           ${renderModernVoterCard('raquel', profiles.raquel.name, draft.ratingRaquel, profiles.raquel.color)}
+          ${hasPersonalProfile ? `
+            <div class="flex items-center justify-end px-0.5">
+              <button type="button" data-log-action="toggle-rate-both"
+                class="btn-tap text-[11px] font-bold text-inkMuted">
+                ← Volver a solo mi nota (${esc(profiles[deviceUser].name)})
+              </button>
+            </div>
+          ` : ''}
         </div>
       `;
     }
-
-    const showAvgNow = (!blindActive || draft.blindTurn === 'revealed') && avg !== null;
 
     scoringSectionHtml = `
       <div class="space-y-2.5 pt-3 border-t">
@@ -324,10 +363,12 @@ function renderLogTab() {
               ${showAvgNow ? `<span class="star-glyph">★</span> ${fmtScore(avg)}` : ''}
             </span>
           </div>
-          <button type="button" data-log-action="toggle-blind"
-            class="btn-tap chip-pill is-gold ${blindActive ? 'is-active' : ''}" title="Puntuar por turnos sin ver la nota del otro">
-            <span>${blindActive ? '🔒 Por turnos ON' : '🔒 Voto oculto'}</span>
-          </button>
+          ${!isEditingHiddenOther ? `
+            <button type="button" data-log-action="toggle-blind"
+              class="btn-tap chip-pill is-gold ${blindActive ? 'is-active' : ''}" title="Puntuar los dos en este mismo móvil por turnos">
+              <span>${blindActive ? '🔒 Por turnos ON' : '🔒 Por turnos'}</span>
+            </button>
+          ` : `<span class="status-pill is-watchlist">🔒 Voto secreto</span>`}
         </div>
 
         ${scoreBodyHtml}
@@ -392,7 +433,21 @@ function renderLogTab() {
     </div>
   `;
 
+  const ctaText = syncState.isSaving
+    ? 'Guardando...'
+    : (isEditingHiddenOther
+      ? '★ Guardar y revelar notas'
+      : (draft.editingId
+        ? 'Guardar cambios'
+        : (isWatched
+          ? ((deviceUser === 'sebas' || deviceUser === 'raquel') && !draft.rateBothHere && !draft.blindMode && !draft.soloMode
+            ? 'Guardar mi nota en secreto'
+            : 'Guardar película vista')
+          : 'Guardar en Por ver')));
+
   container.innerHTML = `
+    ${renderDevicePickerBannerHtml()}
+
     ${draft.editingId ? `
       <div class="card-pro p-3 flex items-center justify-between gap-2" style="border-color:rgba(217,119,6,0.45);">
         <span class="text-xs font-bold truncate">Editando: <strong>${esc(draft.title)}</strong></span>
@@ -403,7 +458,6 @@ function renderLogTab() {
     <div class="card-pro overflow-hidden">
       <div style="height:3px; background:linear-gradient(90deg,#9F1239,#E11D48,#F59E0B);"></div>
       <div class="p-3.5 sm:p-4 space-y-3">
-        <!-- Estado: Vista vs Por ver -->
         <div class="seg-rail grid-cols-2">
           <button type="button" data-log-action="set-status" data-val="watched"
             class="seg-tab is-crimson btn-tap ${isWatched ? 'is-active' : ''}">
@@ -415,7 +469,6 @@ function renderLogTab() {
           </button>
         </div>
 
-        <!-- Buscador TMDB / Título -->
         <div class="space-y-2">
           <div class="relative">
             <svg class="w-4 h-4 text-inkMuted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
@@ -437,11 +490,10 @@ function renderLogTab() {
         ${scoringSectionHtml}
         ${telemetryHtml}
 
-        <!-- CTA Guardar -->
         <div class="pt-1.5">
           <button type="button" data-log-action="save-movie" ${syncState.isSaving ? 'disabled' : ''}
-            class="btn-tap btn-primary-pro w-full py-3 px-5 rounded-xl font-display font-bold text-sm flex items-center justify-center gap-2 disabled:opacity-60">
-            <span>${syncState.isSaving ? 'Guardando...' : (draft.editingId ? 'Guardar cambios' : (isWatched ? 'Guardar película vista' : 'Guardar en Por ver'))}</span>
+            class="btn-tap ${isEditingHiddenOther ? 'btn-gold-pro' : 'btn-primary-pro'} w-full py-3 px-5 rounded-xl font-display font-bold text-sm flex items-center justify-center gap-2 disabled:opacity-60">
+            <span>${esc(ctaText)}</span>
           </button>
         </div>
       </div>
@@ -506,10 +558,13 @@ function bindLogViewListeners() {
       }
       const starsWrap = document.getElementById(`log-stars-${who}`);
       if (starsWrap) {
-        starsWrap.innerHTML = renderStarButtonsHtml(who, val, col);
+        starsWrap.innerHTML = renderHalfStarPickerHtml(who, val, col, 'set-score');
       }
       if (!draft.blindMode || draft.blindTurn === 'revealed') {
-        updateLiveAvgPill();
+        const editingMovie = draft.editingId ? movies.find((m) => m.id === draft.editingId) : null;
+        if (!editingMovie || !getMovieVoteState(editingMovie).isHiddenForMe) {
+          updateLiveAvgPill();
+        }
       }
     });
     sl.addEventListener('change', () => renderLogTab());
@@ -539,13 +594,21 @@ async function saveDraftMovie() {
   }
 
   const isEditing = Boolean(draft.editingId);
+  const prevMovie = isEditing ? movies.find((m) => m.id === draft.editingId) : null;
+  const wasHiddenBefore = Boolean(prevMovie && getMovieVoteState(prevMovie).isHiddenForMe);
+
   const now = Date.now();
   const isWatched = draft.status === 'watched';
   const rS = isWatched ? clampRating(draft.ratingSebas) : null;
   const rR = isWatched ? clampRating(draft.ratingRaquel) : null;
   const avg = isWatched ? computeAverageRating(rS, rR) : null;
+  const bothNow = rS !== null && rR !== null;
+  const revealedNow = Boolean(wasHiddenBefore && bothNow);
 
-  const record = normalizeMovieRecord({
+  syncState.isSaving = true;
+  renderLogTab();
+
+  const saved = await persistSingleMovieRecord({
     id: isEditing ? draft.editingId : makeMovieSlug(cleanTitle),
     title: cleanTitle,
     status: draft.status,
@@ -556,6 +619,7 @@ async function saveDraftMovie() {
     place: draft.place,
     proposedBy: draft.proposedBy,
     notes: draft.notes,
+    soloMode: Boolean(draft.soloMode && !bothNow),
     tmdbId: draft.tmdbId,
     year: draft.year,
     runtime: draft.runtime,
@@ -564,33 +628,7 @@ async function saveDraftMovie() {
     backdropUrl: draft.backdropUrl,
     overview: draft.overview,
     createdAtMs: isEditing ? (draft.editingCreatedAtMs || now) : now,
-    updatedAtMs: now,
-    source: syncState.connected ? 'sheets' : 'local',
-    pendingSync: !syncState.connected && Boolean(syncState.apiUrl || getSavedSheetsUrl()),
   });
-
-  syncState.isSaving = true;
-  renderLogTab();
-
-  try {
-    if (syncState.connected && syncState.apiUrl) {
-      await fetchSheetsJson(syncState.apiUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ action: 'upsert', pin: syncState.pin || '', movie: { ...record, source: 'sheets', pendingSync: false } }),
-      });
-      record.source = 'sheets';
-      record.pendingSync = false;
-    }
-  } catch (err) {
-    record.pendingSync = true;
-    activateLocalMode('Sin conexión. Película guardada en cola offline.');
-  }
-
-  const idx = movies.findIndex((m) => m.id === record.id);
-  if (idx >= 0) movies[idx] = record;
-  else movies.unshift(record);
-  saveMoviesLocal();
 
   syncState.isSaving = false;
   draft = createEmptyDraft();
@@ -598,19 +636,24 @@ async function saveDraftMovie() {
   uiState.logTmdbResults = [];
   uiState.logOpenDrawer = '';
   saveDraftLocal();
-  renderSyncBadge();
 
-  if (isWatched && isDoubleFive(record)) {
+  if (isWatched && isDoubleFive(saved)) {
     launchCelebrationSparkles();
-    showToast(`★ ¡5.0 unánime en ${record.title}!`, 'gold');
+    showToast(`★ ¡5.0 unánime en ${saved.title}!`, 'gold');
+  } else if (revealedNow) {
+    launchCelebrationSparkles();
+    showToast(`★ ¡Notas reveladas en ${saved.title}!`, 'gold');
+  } else if (isWatched && getMovieVoteState(saved).waitingOnOther) {
+    const otherName = profiles[getMovieVoteState(saved).missingVoter].name;
+    showToast(`🔒 Nota guardada · oculta para ${otherName}`, 'success');
   } else {
-    showToast(isEditing ? `«${record.title}» actualizada` : (isWatched ? `«${record.title}» guardada en Diario` : `«${record.title}» añadida a Por ver`), 'success');
+    showToast(isEditing ? `«${saved.title}» actualizada` : (isWatched ? `«${saved.title}» guardada en Diario` : `«${saved.title}» añadida a Por ver`), 'success');
   }
 
   renderLogTab();
   updateHeaderSubtitle();
 
-  if (isWatched && !isEditing) {
-    setTimeout(() => openMovieDetailModal(record.id, { justSaved: true }), 120);
+  if (isWatched && (!isEditing || revealedNow)) {
+    setTimeout(() => openMovieDetailModal(saved.id, { justSaved: !revealedNow, justRevealed: revealedNow }), 120);
   }
 }

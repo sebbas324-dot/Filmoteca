@@ -77,7 +77,8 @@ function confirmDeleteMovie(movieId) {
           }
           movies = movies.filter((m) => m.id !== movieId);
           saveMoviesLocal();
-          renderSyncBadge();
+          renderDeviceUserBadge();
+    renderSyncBadge();
           updateHeaderSubtitle();
           renderActiveTab();
           showToast(`«${target.title}» eliminada`, 'neutral');
@@ -142,6 +143,13 @@ function bindGlobalEvents() {
       } else if (a === 'pick-tmdb') {
         const item = uiState.logTmdbResults[Number(logAct.dataset.idx)];
         applyTmdbPickToDraft(item);
+      } else if (a === 'toggle-solo') {
+        draft.soloMode = !draft.soloMode;
+        saveDraftLocal(); renderLogTab();
+      } else if (a === 'toggle-rate-both') {
+        draft.rateBothHere = !draft.rateBothHere;
+        if (!draft.rateBothHere) draft.blindMode = false;
+        saveDraftLocal(); renderLogTab();
       } else if (a === 'toggle-blind') {
         draft.blindMode = !draft.blindMode;
         draft.blindTurn = 'sebas';
@@ -234,6 +242,15 @@ function bindGlobalEvents() {
     const act = actEl.dataset.action;
 
     if (act === 'open-roulette') ensureRouletteAndRun();
+    else if (act === 'open-device-user') openDeviceUserModal();
+    else if (act === 'set-device-user') {
+      const who = actEl.dataset.who;
+      setDeviceUser(who);
+      showToast(who === 'shared' ? 'Modo compartido activado' : `¡Listo, ${profiles[who].name}! Voto oculto activo`, 'success');
+    } else if (act === 'go-diary-partial') {
+      uiState.diaryFilter = 'partial';
+      switchTab('diary', { resetScroll: true });
+    }
     else if (act === 'open-sync') openSyncSettingsModal();
     else if (act === 'open-patch-notes') openPatchNotesModal();
     else if (act === 'open-recap-png') ensureShareAndRun('openRecapPngModal');

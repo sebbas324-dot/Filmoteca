@@ -4,9 +4,11 @@
 function computeCinemaStats() {
   const watched = movies.filter((m) => m.status === 'watched');
   const watchlist = movies.filter((m) => m.status === 'watchlist');
+  const hiddenForMe = watched.filter((m) => getMovieVoteState(m).isHiddenForMe);
 
-  const ratedSebas = watched.filter((m) => m.ratingSebas !== null);
-  const ratedRaquel = watched.filter((m) => m.ratingRaquel !== null);
+  // Nunca incluir notas ocultas en promedios, distribución ni Top 10
+  const ratedSebas = watched.filter((m) => m.ratingSebas !== null && !getMovieVoteState(m).hideSebas);
+  const ratedRaquel = watched.filter((m) => m.ratingRaquel !== null && !getMovieVoteState(m).hideRaquel);
   const bothRated = watched.filter((m) => m.ratingSebas !== null && m.ratingRaquel !== null);
 
   const avgSebas = ratedSebas.length > 0
@@ -15,7 +17,10 @@ function computeCinemaStats() {
   const avgRaquel = ratedRaquel.length > 0
     ? ratedRaquel.reduce((s, m) => s + m.ratingRaquel, 0) / ratedRaquel.length
     : null;
-  const globalAvgList = watched.filter((m) => m.ratingAvg !== null);
+  const globalAvgList = watched.filter((m) => {
+    const vs = getMovieVoteState(m);
+    return m.ratingAvg !== null && !vs.isHiddenForMe && !vs.waitingOnOther;
+  });
   const avgGlobal = globalAvgList.length > 0
     ? globalAvgList.reduce((s, m) => s + m.ratingAvg, 0) / globalAvgList.length
     : null;
@@ -62,7 +67,7 @@ function computeCinemaStats() {
     .slice(0, 10);
 
   return {
-    watched, watchlist, bothRated,
+    watched, watchlist, bothRated, hiddenForMe,
     avgSebas, avgRaquel, avgGlobal,
     meanAbsDiff, affinityPct,
     exactMatches, doubleFives, biggestClashes,
@@ -140,7 +145,7 @@ function buildMonthlyBarChartHtml(watched) {
                 <button type="button" data-action="open-movie-detail" data-id="${esc(m.id)}"
                   class="btn-tap chip-pill" style="height:24px; font-size:10.5px;">
                   <span class="truncate" style="max-width:120px;">${esc(m.title)}</span>
-                  ${m.ratingAvg !== null ? `<strong class="text-gold">★${fmtScore(m.ratingAvg)}</strong>` : ''}
+                  ${(() => { const vs = getMovieVoteState(m); if (vs.isHiddenForMe) return '<strong class="text-gold">🔒</strong>'; if (vs.waitingOnOther) return '<strong class="text-inkMuted">⏳</strong>'; return m.ratingAvg !== null ? `<strong class="text-gold">★${fmtScore(m.ratingAvg)}</strong>` : ''; })()}
                 </button>
               `).join('')}
               ${sel.items.length > 8 ? `<span class="text-[10.5px] text-inkMuted font-bold">+${sel.items.length - 8} más</span>` : ''}
@@ -180,6 +185,18 @@ function renderStatsTab() {
   const maxBucket = Math.max(1, ...st.buckets.map((b) => Math.max(b.sebas, b.raquel)));
 
   container.innerHTML = `
+    ${st.hiddenForMe.length > 0 ? `
+      <button type="button" data-action="go-diary-partial"
+        class="btn-tap w-full p-3 rounded-2xl text-left flex items-center justify-between gap-2.5"
+        style="background:linear-gradient(135deg, rgba(217,119,6,0.12), rgba(159,18,57,0.08)); border:1px solid rgba(217,119,6,0.34);">
+        <div class="min-w-0">
+          <div class="font-display text-xs font-extrabold text-ink truncate">🔒 ${st.hiddenForMe.length} ${st.hiddenForMe.length === 1 ? 'película oculta' : 'películas ocultas'} esperando tu nota</div>
+          <div class="text-[10.5px] text-inkMuted truncate">No cuentan en tus medias ni en el Top 10 hasta que votes</div>
+        </div>
+        <span class="font-mono-num text-[11px] font-extrabold text-gold shrink-0">Ver →</span>
+      </button>
+    ` : ''}
+
     <!-- Hero Afinidad de Pareja -->
     <div class="hero-cinema p-4 sm:p-5 space-y-4 anim-in">
       <div class="hero-top-rail"></div>

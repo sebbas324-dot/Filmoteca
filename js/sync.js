@@ -406,7 +406,7 @@ function exportMoviesCsv() {
       m.place || '', m.proposedBy || '', m.notes || '',
       m.tmdbId || '', m.year || '', m.runtime || '', (m.genres || []).join(', '),
       m.posterUrl || '', m.backdropUrl || '', m.overview || '',
-      m.createdAtMs || '', m.updatedAtMs || '', '{}'
+      m.createdAtMs || '', m.updatedAtMs || '', JSON.stringify(m.meta || (m.soloMode ? { soloMode: true } : {}))
     ].map(escCsv).join(','));
   });
   const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
@@ -504,6 +504,19 @@ function openSyncSettingsModal() {
         ` : ''}
       </div>
 
+      <!-- Perfil de este móvil -->
+      <div class="pt-3 border-t space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <div class="text-xs font-bold">Perfil de este dispositivo</div>
+            <div class="text-[11px] text-inkMuted">Controla el voto oculto automático entre vuestros móviles</div>
+          </div>
+          <button type="button" id="btn-change-device-user" class="btn-tap btn-secondary-pro px-3 py-1.5 rounded-xl text-[11px] font-bold shrink-0">
+            ${deviceUser === 'sebas' ? esc(profiles.sebas.name) : (deviceUser === 'raquel' ? esc(profiles.raquel.name) : (deviceUser === 'shared' ? 'Compartido' : 'Sin elegir'))}
+          </button>
+        </div>
+      </div>
+
       <!-- Respaldo -->
       <div class="pt-3 border-t space-y-2">
         <div class="text-xs font-bold">Copia de seguridad</div>
@@ -571,6 +584,7 @@ function openSyncSettingsModal() {
       showToast(`¡${added} películas recuperadas! Total: ${movies.length}`, 'success');
       openSyncSettingsModal();
     });
+    document.getElementById('btn-change-device-user')?.addEventListener('click', () => { pushCurrentModalToStack(() => openSyncSettingsModal()); openDeviceUserModal(); });
     document.getElementById('btn-flush-now')?.addEventListener('click', () => { closeModal(); syncFromSheets({ silent: false }); });
     document.getElementById('btn-enrich-tmdb')?.addEventListener('click', () => openTmdbBatchEnrichModal());
     document.getElementById('btn-upload-all-sheets')?.addEventListener('click', () => uploadAllLocalToSheets());
@@ -612,20 +626,21 @@ function openSyncSettingsModal() {
 
 function openPatchNotesModal() {
   openModal({
-    title: 'Filmoteca v1.1',
-    subtitle: 'Mejoras visuales, puntuación rediseñada y sync atómico',
+    title: 'Filmoteca v1.2',
+    subtitle: 'Medias estrellas 0.5 + Voto Oculto entre vuestros móviles',
     bodyHtml: `
       <div class="space-y-3 text-xs leading-relaxed">
         <div class="hero-cinema p-4">
           <div class="hero-top-rail"></div>
-          <div class="font-mono-num text-[10px] font-bold uppercase tracking-widest text-amber-300">Actualización v1.1</div>
-          <div class="font-display text-base font-extrabold text-white mt-1">Todo más rápido, legible y limpio</div>
-          <p class="text-[11px] text-white/75 mt-1">Corrección del guardado por lotes en Sheets, rediseño de puntuación y contraste de portadas.</p>
+          <div class="font-mono-num text-[10px] font-bold uppercase tracking-widest text-amber-300">Actualización v1.2</div>
+          <div class="font-display text-base font-extrabold text-white mt-1">Puntuar sin spoilers desde cada móvil</div>
+          <p class="text-[11px] text-white/75 mt-1">Pensada para usar a la vez en el móvil de Sebas y el de Raquel.</p>
         </div>
         <div class="card-pro p-3.5 space-y-2.5">
-          <div><strong>Sync atómico en Google Sheets:</strong> sube las 72 películas en menos de 1 segundo sin cortes ni pérdidas de filas, + botón de recuperación de Notion.</div>
-          <div><strong>Nueva pantalla de puntuación:</strong> estrellas interactivas, barra rellena con color en vivo y Voto Oculto real por turnos (una persona cada vez).</div>
-          <div><strong>Logo y legibilidad:</strong> icono de cabecera nítido en iOS/Android y contraste reforzado en año, duración y fecha sobre las portadas.</div>
+          <div><strong>Medias estrellas (0.5 en 0.5):</strong> toca la mitad izquierda de una estrella para .5 o la derecha para .0, y afina a la décima con el slider o − / +.</div>
+          <div><strong>Voto oculto automático entre móviles:</strong> elige arriba quién usa este móvil. Cuando uno vota, su nota queda oculta (🔒) en el móvil del otro hasta que vote y se revelen las dos a la vez.</div>
+          <div><strong>Voto rápido y revelación en ficha:</strong> toca cualquier peli con candado, pon tu nota ahí mismo y descubre el resultado con la media y diferencia Δ.</div>
+          <div><strong>Escape en solitario:</strong> si solo la vio uno de los dos, puedes desbloquearla con "Solo la vi yo" para que no quede oculta.</div>
         </div>
       </div>
     `,
