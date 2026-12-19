@@ -1,13 +1,15 @@
-# Filmoteca v1.1 — Guía de actualización y puesta en marcha
+# Filmoteca v1.2 — Novedades y actualización
 
-## Qué se ha corregido en v1.1
-- **Google Apps Script v1.1 (escritura atómica):** Sube 72+ películas en menos de 1 segundo sin borrar filas una por una (evita el corte de 30 s que dejaba solo 18 filas).
-- **Recuperar las 72 películas en 1 toque:** En el menú de la nube aparece el botón **Recuperar las películas faltantes** para devolver las que se perdieron sin borrar las portadas de las que ya tienes.
-- **Logo superior nítido:** Usa el icono PNG dorado directamente (visible en iOS, Android y PC).
-- **Textos 100 % legibles:** Se añadieron todas las clases de contraste sobre fotos (año, duración, fecha) y un degradado inferior más limpio.
-- **Puntuación rediseñada:** Estrellas interactivas + barra rellena con color en tiempo real + Voto Oculto real por turnos (una persona cada vez).
+## Qué trae v1.2
+- **Estrellas de 0.5 en 0.5:** Toca la mitad izquierda de una estrella para `.5` (0.5, 1.5, 2.5, 3.5, 4.5) y la derecha para `.0` (1.0 a 5.0), manteniendo debajo la barra deslizable y los botones `− / +` para afinar de `0.1` en `0.1`.
+- **Voto Oculto automático entre dos móviles:** Elige en cada móvil quién lo usa (**Sebas**, **Raquel** o **Compartido**) desde el banner inicial o el botón circular arriba a la derecha.
+  - Al puntuar una peli desde tu móvil, tu nota queda guardada en secreto y en el móvil de la otra persona aparece con candado (`🔒 Falta tu nota`) sin mostrar tu nota ni contar en Stats.
+  - Cuando la segunda persona toca la película, puede puntuar directamente dentro de la ficha y pulsar **Guardar y revelar notas** para destapar ambas puntuaciones, la media final y la diferencia Δ.
+  - Incluye opción **¿Solo la vi yo?** para películas vistas en solitario que no queráis dejar ocultas.
 
-## Cómo actualizar si ya subiste la v1.0
-1. **En Apps Script (MUY IMPORTANTE):** Abre tu Google Sheets → **Extensiones → Apps Script**, sustituye el código por el nuevo `google-apps-script.gs` (manteniendo tu `TMDB_API_KEY` y tu `SECRET_PIN`), pulsa **Ctrl + S** y ve a **Implementar → Administrar implementaciones → Editar (lápiz) → Versión: Nueva versión → Implementar**.
-2. **En GitHub:** Sustituye los archivos del repositorio por los de esta carpeta `Filmoteca/` (manteniendo la carpeta `js/`).
-3. **En Filmoteca (móvil/PC):** Recarga la app hasta ver **1.1** arriba. Entra en la nube, pulsa **Recuperar las películas faltantes**, luego **Descargar portadas y duración con TMDB** y por último **Subir a Google Sheets**.
+## Cómo actualizar desde v1.1
+1. **No hace falta tocar Google Apps Script** (la v1.1 que ya tienes publicada ya guarda el campo `metaJson` necesario).
+2. En tu repositorio de GitHub sustituye:
+   - En la raíz: `index.html`, `styles.css`, `sw.js`
+   - Dentro de la carpeta `js/`: `core.js`, `sync.js`, `views-log.js`, `views-diary.js`, `views-catalog.js`, `views-stats.js`, `share.js`, `views-main.js`
+3. Espera ~45 s al tick verde en **Actions**, cierra y vuelve a abrir la app en ambos móviles hasta ver **1.2** arriba, y elige en cada móvil si es el de **Sebas** o **Raquel**.
