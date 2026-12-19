@@ -1,5 +1,5 @@
 // =========================================================================
-// FILMOTECA v1.0 — TAB 1: REGISTRAR / PUNTUAR (TMDB + VOTO OCULTO + TELEMETRÍA)
+// FILMOTECA v1.1 — TAB 1: REGISTRAR / PUNTUAR (ESTRELLAS + SLIDER + VOTO OCULTO POR TURNOS)
 // =========================================================================
 let _tmdbSearchTimer = null;
 
@@ -62,7 +62,6 @@ async function applyTmdbPickToDraft(item) {
   saveDraftLocal();
   renderLogTab();
 
-  // Pide detalles completos (duración exacta y géneros completos) en segundo plano
   if (item.tmdbId) {
     try {
       const full = await fetchTmdbMovieDetails(item.tmdbId);
@@ -79,74 +78,111 @@ async function applyTmdbPickToDraft(item) {
   }
 }
 
-function renderScoreControlRow(personKey, label, scoreVal, colorHex, { hiddenValue = false, locked = false, showLockBtn = false } = {}) {
+function renderStarButtonsHtml(personKey, scoreVal, colorHex) {
   const hasVal = scoreVal !== null && scoreVal !== undefined;
-  const numVal = hasVal ? Number(scoreVal) : 3.5;
+  const val = hasVal ? Number(scoreVal) : 0;
+  return [1, 2, 3, 4, 5].map((star) => {
+    const filled = hasVal && val >= star - 0.05;
+    const half = hasVal && !filled && val >= star - 0.65;
+    const col = filled ? colorHex : (half ? colorHex : 'rgba(128,128,136,0.28)');
+    const opacity = half ? '0.52' : '1';
+    return `
+      <button type="button" data-log-action="set-score" data-who="${personKey}" data-val="${star}"
+        class="btn-tap star-pick-btn" aria-label="${star} estrellas" title="Poner ${star}.0">
+        <svg class="w-6 h-6" viewBox="0 0 24 24" fill="${col}" style="opacity:${opacity}; transition:fill 0.14s ease, transform 0.14s ease;">
+          <path d="M12 2.4l2.92 5.92 6.53.95-4.72 4.6 1.11 6.5L12 17.3l-5.84 3.07 1.11-6.5-4.72-4.6 6.53-.95L12 2.4z"/>
+        </svg>
+      </button>
+    `;
+  }).join('');
+}
+
+function renderModernVoterCard(personKey, label, scoreVal, colorHex, { turnHint = '', sealLabel = '' } = {}) {
+  const hasVal = scoreVal !== null && scoreVal !== undefined;
+  const numVal = hasVal ? Number(scoreVal) : 0;
   const pct = hasVal ? Math.round((numVal / 5) * 100) : 0;
 
-  if (hiddenValue) {
-    return `
-      <div class="blind-ticket is-locked flex items-center justify-between gap-3">
-        <div class="flex items-center gap-2.5 min-w-0">
-          ${renderAvatarHtml(personKey, 'w-8 h-8 text-[10px]')}
-          <div class="min-w-0">
-            <div class="font-display text-sm font-extrabold text-ink truncate">${esc(label)}</div>
-            <div class="font-mono-num text-[10.5px] font-bold text-emerald">✓ Voto sellado en secreto</div>
-          </div>
-        </div>
-        <button type="button" data-log-action="unlock-blind" data-who="${personKey}"
-          class="btn-tap btn-secondary-pro px-2.5 py-1.5 rounded-lg text-[11px] font-bold shrink-0">
-          Cambiar
-        </button>
-      </div>
-    `;
-  }
-
   return `
-    <div class="p-3 rounded-2xl bg-surfaceAlt border space-y-2.5">
+    <div class="voter-box space-y-2.5" style="--voter-col:${colorHex};">
+      <!-- Fila 1: Avatar + Nombre + Stepper limpio -->
       <div class="flex items-center justify-between gap-2">
         <div class="flex items-center gap-2 min-w-0">
           ${renderAvatarHtml(personKey, 'w-7 h-7 text-[10px]')}
-          <span class="font-display text-sm font-extrabold text-ink truncate">${esc(label)}</span>
+          <div class="min-w-0">
+            <div class="font-display text-sm font-extrabold text-ink leading-tight truncate">${esc(label)}</div>
+            ${turnHint ? `<div class="text-[10.5px] font-semibold text-gold truncate">${esc(turnHint)}</div>` : ''}
+          </div>
         </div>
-        <div class="flex items-center gap-1.5 shrink-0">
+
+        <div class="score-stepper shrink-0">
           <button type="button" data-log-action="step-score" data-who="${personKey}" data-delta="-0.1"
-            class="btn-tap btn-secondary-pro w-7 h-7 rounded-lg font-bold text-sm flex items-center justify-center">−</button>
-          <span id="log-score-val-${personKey}" class="font-mono-num text-lg font-extrabold tabular-nums min-w-[40px] text-center" style="color:${hasVal ? colorHex : 'var(--ink-muted)'};">
+            class="btn-tap score-step-btn" aria-label="Bajar 0.1">−</button>
+          <span id="log-score-val-${personKey}" class="font-mono-num text-base font-extrabold tabular-nums text-center min-w-[40px]"
+            style="color:${hasVal ? colorHex : 'var(--ink-muted)'};">
             ${hasVal ? numVal.toFixed(1) : '—'}
           </span>
           <button type="button" data-log-action="step-score" data-who="${personKey}" data-delta="0.1"
-            class="btn-tap btn-secondary-pro w-7 h-7 rounded-lg font-bold text-sm flex items-center justify-center">+</button>
-          ${hasVal && !showLockBtn ? `
-            <button type="button" data-log-action="clear-score" data-who="${personKey}"
-              class="btn-tap w-6 h-7 rounded-lg text-xs text-inkMuted" title="Quitar nota">✕</button>
-          ` : ''}
+            class="btn-tap score-step-btn" aria-label="Subir 0.1">+</button>
         </div>
       </div>
 
-      <input type="range" min="0" max="5" step="0.1" value="${numVal}"
-        data-score-slider="${personKey}" class="cine-range" style="--slider-col:${colorHex};" />
-
-      <div class="flex items-center justify-between gap-2 text-[10px] font-mono-num text-inkMuted">
-        <span>0.0</span>
-        <div class="flex items-center gap-1">
-          ${[2.5, 3.0, 3.5, 4.0, 4.5, 5.0].map((v) => `
-            <button type="button" data-log-action="set-score" data-who="${personKey}" data-val="${v}"
-              class="btn-tap px-1.5 py-0.5 rounded-md border ${hasVal && Math.abs(numVal - v) < 0.05 ? 'text-white' : 'bg-white text-inkMuted'}"
-              style="${hasVal && Math.abs(numVal - v) < 0.05 ? `background:${colorHex}; border-color:${colorHex};` : ''}">${v.toFixed(1)}</button>
-          `).join('')}
+      <!-- Fila 2: Estrellas interactivas + Limpiar -->
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-1" id="log-stars-${personKey}">
+          ${renderStarButtonsHtml(personKey, scoreVal, colorHex)}
         </div>
-        <span>5.0</span>
+        ${hasVal && !sealLabel ? `
+          <button type="button" data-log-action="clear-score" data-who="${personKey}"
+            class="btn-tap text-[10.5px] font-bold text-inkMuted px-1.5 py-0.5 rounded-md">Quitar</button>
+        ` : `<span class="font-mono-num text-[10px] text-inkMuted">${hasVal ? `${numVal.toFixed(1)} / 5.0` : 'Toca ★ o desliza'}</span>`}
       </div>
 
-      ${showLockBtn ? `
+      <!-- Fila 3: Slider con barra de progreso rellena en color -->
+      <div class="pt-0.5">
+        <input type="range" min="0" max="5" step="0.1" value="${numVal}"
+          data-score-slider="${personKey}"
+          class="cine-range-filled ${hasVal ? 'has-val' : ''}"
+          style="--slider-col:${colorHex}; --slider-pct:${pct}%;" />
+      </div>
+
+      ${sealLabel ? `
         <button type="button" data-log-action="lock-blind" data-who="${personKey}"
-          class="btn-tap btn-gold-pro w-full py-2 rounded-xl text-xs font-extrabold">
-          Sellar nota de ${esc(label)} en secreto →
+          class="btn-tap btn-gold-pro w-full py-2.5 px-4 rounded-xl font-display text-xs font-extrabold">
+          ${esc(sealLabel)}
         </button>
       ` : ''}
     </div>
   `;
+}
+
+function renderSealedTicketRow(personKey, label) {
+  return `
+    <div class="blind-ticket is-locked flex items-center justify-between gap-2.5" style="padding:0.65rem 0.85rem;">
+      <div class="flex items-center gap-2 min-w-0">
+        ${renderAvatarHtml(personKey, 'w-7 h-7 text-[9.5px]')}
+        <div class="min-w-0">
+          <div class="font-display text-xs sm:text-sm font-extrabold text-ink leading-tight">${esc(label)}</div>
+          <div class="font-mono-num text-[10px] font-bold text-emerald">✓ Voto sellado en secreto</div>
+        </div>
+      </div>
+      <button type="button" data-log-action="unlock-blind" data-who="${personKey}"
+        class="btn-tap btn-secondary-pro px-2.5 py-1 rounded-lg text-[10.5px] font-bold shrink-0">
+        Cambiar
+      </button>
+    </div>
+  `;
+}
+
+function updateLiveAvgPill() {
+  const pill = document.getElementById('log-live-avg-pill');
+  if (!pill) return;
+  const avg = computeAverageRating(draft.ratingSebas, draft.ratingRaquel);
+  if (avg === null) {
+    pill.className = 'hidden';
+    return;
+  }
+  pill.className = `score-badge ${getScoreBadgeClass(avg)}`;
+  pill.innerHTML = `<span class="star-glyph">★</span> ${fmtScore(avg)}`;
 }
 
 function renderLogTab() {
@@ -160,10 +196,9 @@ function renderLogTab() {
     : null;
   const tmdbReady = isTmdbReady();
 
-  // Portada / Preview de película seleccionada
   const mediaPreviewHtml = draft.title ? `
-    <div class="flex items-center gap-3 p-3 rounded-2xl bg-surfaceAlt border">
-      <div class="w-12 rounded-xl overflow-hidden shrink-0 border" style="aspect-ratio:2/3;">
+    <div class="flex items-center gap-3 p-2.5 rounded-2xl bg-surfaceAlt border">
+      <div class="w-11 rounded-xl overflow-hidden shrink-0 border" style="aspect-ratio:2/3;">
         ${draft.posterUrl
           ? `<img src="${esc(draft.posterUrl)}" alt="${esc(draft.title)}" class="w-full h-full object-cover" />`
           : renderMoviePosterFallbackHtml({ title: draft.title }, true)}
@@ -180,10 +215,9 @@ function renderLogTab() {
     </div>
   ` : '';
 
-  // Resultados TMDB
   const tmdbDropdownHtml = (uiState.logTmdbLoading || uiState.logTmdbError || uiState.logTmdbResults.length > 0) ? `
     <div class="tmdb-dropdown anim-in">
-      ${uiState.logTmdbLoading ? `<div class="p-3.5 text-center text-xs text-inkMuted">Buscando en TMDB...</div>` : ''}
+      ${uiState.logTmdbLoading ? `<div class="p-3 text-center text-xs text-inkMuted">Buscando en TMDB...</div>` : ''}
       ${uiState.logTmdbError ? `<div class="p-3 text-xs text-crimson font-semibold">${esc(uiState.logTmdbError)}</div>` : ''}
       ${uiState.logTmdbResults.map((item, idx) => `
         <button type="button" data-log-action="pick-tmdb" data-idx="${idx}" class="tmdb-result-row btn-tap">
@@ -204,20 +238,19 @@ function renderLogTab() {
     </div>
   ` : '';
 
-  // Bloque de puntuaciones (Directo vs Voto Oculto)
   let scoringSectionHtml = '';
   if (isWatched) {
     const blindActive = Boolean(draft.blindMode);
-    let blindContentHtml = '';
+    let scoreBodyHtml = '';
 
     if (blindActive) {
       const bothLocked = draft.blindSebasLocked && draft.blindRaquelLocked;
       if (draft.blindTurn === 'revealed') {
-        blindContentHtml = `
-          <div class="hero-cinema p-4 text-center space-y-2 anim-in">
+        scoreBodyHtml = `
+          <div class="hero-cinema p-4 text-center space-y-2.5 anim-in">
             <div class="hero-top-rail"></div>
             <div class="font-mono-num text-[10px] font-bold uppercase tracking-widest text-amber-300">¡Notas reveladas!</div>
-            <div class="flex items-center justify-center gap-6 pt-1">
+            <div class="flex items-center justify-center gap-6 pt-0.5">
               <div>
                 <div class="text-[11px] font-bold text-white/75">${esc(profiles.sebas.name)}</div>
                 <div class="font-display text-2xl font-extrabold text-white tabular-nums">${fmtScore(draft.ratingSebas)}</div>
@@ -231,63 +264,77 @@ function renderLogTab() {
                 <div class="font-display text-2xl font-extrabold text-white tabular-nums">${fmtScore(draft.ratingRaquel)}</div>
               </div>
             </div>
-            ${diff !== null ? `<div class="font-mono-num text-[10.5px] text-white/70">${diff === 0 ? '¡Coincidencia exacta!' : `Diferencia Δ ${diff.toFixed(1)}`}</div>` : ''}
+            ${diff !== null ? `<div class="font-mono-num text-[10.5px] text-white/75">${diff === 0 ? '¡Coincidencia exacta!' : `Diferencia Δ ${diff.toFixed(1)}`}</div>` : ''}
           </div>
         `;
       } else if (bothLocked) {
-        blindContentHtml = `
-          <div class="blind-ticket is-locked text-center space-y-3 py-4">
-            <div class="font-display text-base font-extrabold text-ink">Ambos votos sellados</div>
-            <p class="text-xs text-inkMuted">Nadie ha visto la nota del otro. ¿Listos para ver el resultado?</p>
-            <button type="button" data-log-action="reveal-blind" class="btn-tap btn-gold-pro px-5 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold">
-              ★ Revelar notas ahora
+        scoreBodyHtml = `
+          <div class="space-y-2">
+            ${renderSealedTicketRow('sebas', profiles.sebas.name)}
+            ${renderSealedTicketRow('raquel', profiles.raquel.name)}
+            <button type="button" data-log-action="reveal-blind"
+              class="btn-tap btn-gold-pro w-full py-3 rounded-xl font-display text-sm font-extrabold">
+              ★ Revelar ambas notas
             </button>
           </div>
         `;
-      } else {
-        blindContentHtml = `
-          <div class="space-y-2.5">
-            ${renderScoreControlRow('sebas', profiles.sebas.name, draft.ratingSebas, profiles.sebas.color, {
-              hiddenValue: draft.blindSebasLocked,
-              showLockBtn: !draft.blindSebasLocked,
+      } else if (!draft.blindSebasLocked) {
+        // Turno 1: Solo Sebas a la vista
+        scoreBodyHtml = `
+          <div class="space-y-2">
+            ${renderModernVoterCard('sebas', profiles.sebas.name, draft.ratingSebas, profiles.sebas.color, {
+              turnHint: `Turno 1 de 2 · ${profiles.raquel.name} no mires`,
+              sealLabel: `Sellar nota de ${profiles.sebas.name} y pasar móvil →`,
             })}
-            ${renderScoreControlRow('raquel', profiles.raquel.name, draft.ratingRaquel, profiles.raquel.color, {
-              hiddenValue: draft.blindRaquelLocked,
-              showLockBtn: !draft.blindRaquelLocked,
+            ${draft.blindRaquelLocked
+              ? renderSealedTicketRow('raquel', profiles.raquel.name)
+              : `<div class="p-2.5 rounded-xl bg-surfaceAlt border text-center text-[11px] text-inkMuted">Después le tocará a <strong>${esc(profiles.raquel.name)}</strong></div>`}
+          </div>
+        `;
+      } else {
+        // Turno 2: Sebas sellado, solo Raquel a la vista
+        scoreBodyHtml = `
+          <div class="space-y-2">
+            ${renderSealedTicketRow('sebas', profiles.sebas.name)}
+            ${renderModernVoterCard('raquel', profiles.raquel.name, draft.ratingRaquel, profiles.raquel.color, {
+              turnHint: `Turno 2 de 2 · ${profiles.sebas.name} no mires`,
+              sealLabel: `Sellar nota de ${profiles.raquel.name} →`,
             })}
           </div>
         `;
       }
     } else {
-      blindContentHtml = `
+      // Modo normal: limpio y compacto
+      scoreBodyHtml = `
         <div class="space-y-2.5">
-          ${renderScoreControlRow('sebas', profiles.sebas.name, draft.ratingSebas, profiles.sebas.color)}
-          ${renderScoreControlRow('raquel', profiles.raquel.name, draft.ratingRaquel, profiles.raquel.color)}
+          ${renderModernVoterCard('sebas', profiles.sebas.name, draft.ratingSebas, profiles.sebas.color)}
+          ${renderModernVoterCard('raquel', profiles.raquel.name, draft.ratingRaquel, profiles.raquel.color)}
         </div>
       `;
     }
 
+    const showAvgNow = (!blindActive || draft.blindTurn === 'revealed') && avg !== null;
+
     scoringSectionHtml = `
-      <div class="space-y-3 pt-3 border-t">
+      <div class="space-y-2.5 pt-3 border-t">
         <div class="flex items-center justify-between gap-2">
           <div class="flex items-center gap-2">
-            <span class="font-mono-num text-[10px] font-bold uppercase tracking-wider text-inkMuted">Calificación (0.0 – 5.0)</span>
-            ${(!blindActive || draft.blindTurn === 'revealed') && avg !== null ? `
-              <span class="score-badge ${getScoreBadgeClass(avg)}"><span class="star-glyph">★</span> ${fmtScore(avg)}</span>
-            ` : ''}
+            <span class="font-mono-num text-[10px] font-bold uppercase tracking-wider text-inkMuted">Puntuación</span>
+            <span id="log-live-avg-pill" class="${showAvgNow ? `score-badge ${getScoreBadgeClass(avg)}` : 'hidden'}">
+              ${showAvgNow ? `<span class="star-glyph">★</span> ${fmtScore(avg)}` : ''}
+            </span>
           </div>
           <button type="button" data-log-action="toggle-blind"
-            class="btn-tap chip-pill is-gold ${blindActive ? 'is-active' : ''}" title="Puntuad sin ver la nota del otro hasta revelar">
-            <span>${blindActive ? '🔒 Voto oculto ON' : '🔒 Voto oculto'}</span>
+            class="btn-tap chip-pill is-gold ${blindActive ? 'is-active' : ''}" title="Puntuar por turnos sin ver la nota del otro">
+            <span>${blindActive ? '🔒 Por turnos ON' : '🔒 Voto oculto'}</span>
           </button>
         </div>
 
-        ${blindContentHtml}
+        ${scoreBodyHtml}
       </div>
     `;
   }
 
-  // Barra de telemetría (1 fila)
   const openD = uiState.logOpenDrawer;
   const dateDisplay = draft.dateWatched === todayISO() ? 'Hoy' : formatDisplayDate(draft.dateWatched);
 
@@ -322,7 +369,7 @@ function renderLogTab() {
                 class="btn-tap chip-pill ${draft.place === pl ? 'is-active' : ''}">${esc(pl)}</button>
             `).join('')}
           </div>
-          <input id="draft-place-input" type="text" maxlength="32" value="${esc(draft.place)}" placeholder="O escribe otro lugar (ej. Cine Yelmo, Salamanca...)"
+          <input id="draft-place-input" type="text" maxlength="32" value="${esc(draft.place)}" placeholder="O escribe otro lugar (ej. Cine Van Dyck, Casa...)"
             class="w-full input-pro rounded-xl px-3 py-2 text-xs font-semibold" />
         </div>
       ` : ''}
@@ -355,7 +402,7 @@ function renderLogTab() {
 
     <div class="card-pro overflow-hidden">
       <div style="height:3px; background:linear-gradient(90deg,#9F1239,#E11D48,#F59E0B);"></div>
-      <div class="p-4 space-y-3.5">
+      <div class="p-3.5 sm:p-4 space-y-3">
         <!-- Estado: Vista vs Por ver -->
         <div class="seg-rail grid-cols-2">
           <button type="button" data-log-action="set-status" data-val="watched"
@@ -391,7 +438,7 @@ function renderLogTab() {
         ${telemetryHtml}
 
         <!-- CTA Guardar -->
-        <div class="pt-2">
+        <div class="pt-1.5">
           <button type="button" data-log-action="save-movie" ${syncState.isSaving ? 'disabled' : ''}
             class="btn-tap btn-primary-pro w-full py-3 px-5 rounded-xl font-display font-bold text-sm flex items-center justify-center gap-2 disabled:opacity-60">
             <span>${syncState.isSaving ? 'Guardando...' : (draft.editingId ? 'Guardar cambios' : (isWatched ? 'Guardar película vista' : 'Guardar en Por ver'))}</span>
@@ -443,13 +490,26 @@ function bindLogViewListeners() {
     sl.addEventListener('input', (e) => {
       const who = e.target.dataset.scoreSlider;
       const val = clampRating(e.target.value);
+      const col = profiles[who]?.color || 'var(--accent)';
       if (who === 'sebas') draft.ratingSebas = val;
       else draft.ratingRaquel = val;
       saveDraftLocal();
+
+      const pct = Math.round(((val || 0) / 5) * 100);
+      e.target.style.setProperty('--slider-pct', `${pct}%`);
+      e.target.classList.add('has-val');
+
       const lbl = document.getElementById(`log-score-val-${who}`);
       if (lbl) {
         lbl.textContent = fmtScore(val);
-        lbl.style.color = profiles[who]?.color || 'var(--accent)';
+        lbl.style.color = col;
+      }
+      const starsWrap = document.getElementById(`log-stars-${who}`);
+      if (starsWrap) {
+        starsWrap.innerHTML = renderStarButtonsHtml(who, val, col);
+      }
+      if (!draft.blindMode || draft.blindTurn === 'revealed') {
+        updateLiveAvgPill();
       }
     });
     sl.addEventListener('change', () => renderLogTab());

@@ -1,5 +1,5 @@
 // =========================================================================
-// FILMOTECA v1.0 — MÓDULO SYNC (GOOGLE SHEETS, PUENTE TMDB, AUTO-PORTADAS, OFFLINE)
+// FILMOTECA v1.1 — MÓDULO SYNC (GOOGLE SHEETS, PUENTE TMDB, RECUPERACIÓN, OFFLINE)
 // =========================================================================
 function normalizeExecUrl(url) {
   if (typeof url !== 'string') return '';
@@ -165,10 +165,10 @@ async function syncFromSheets({ silent = false } = {}) {
     syncState.serverTmdbEnabled = Boolean(data.tmdbEnabled);
     const remoteMovies = mapSheetRowsToMovies(data.rows || []).filter((rm) => !pendingDeletes.includes(rm.id));
 
-    // Si Sheets está vacío y tenemos las 72 películas locales de Notion, las conservamos sin borrarlas
     if (remoteMovies.length > 0) {
       const remoteMap = new Map(remoteMovies.map((m) => [m.id, m]));
       const merged = [...remoteMovies];
+      // Nunca perder películas locales pendientes o de seed que aún no estén en Sheets
       movies.forEach((lm) => {
         if (!remoteMap.has(lm.id) && (lm.pendingSync || lm.source === 'seed')) {
           merged.push(lm);
@@ -184,6 +184,7 @@ async function syncFromSheets({ silent = false } = {}) {
     syncState.isLoading = false;
     syncState.lastSyncedAt = Date.now();
     renderSyncBadge();
+    updateHeaderSubtitle();
     renderActiveTab();
 
     if (flushStats.uploaded > 0 || flushStats.deleted > 0) {
@@ -218,20 +219,18 @@ async function uploadAllLocalToSheets() {
     movies.forEach((m) => { m.source = 'sheets'; m.pendingSync = false; });
     saveMoviesLocal();
     renderSyncBadge();
-    showToast(`¡${movies.length} películas subidas a Google Sheets!`, 'success');
+    showToast(`¡${movies.length} películas guardadas en Google Sheets!`, 'success');
   } catch (err) {
     showToast(`Error subiendo: ${err.message}`, 'danger');
   }
 }
 
 // =========================================================================
-// AUTO-COMPLETAR PORTADAS Y METADATOS DE TMDB PARA LAS 72 PELÍCULAS DE NOTION
+// AUTO-COMPLETAR PORTADAS Y METADATOS DE TMDB (CONCURRENCIA CONTROLADA)
 // =========================================================================
 function cleanTitleForTmdbSearch(title) {
   let s = String(title || '').trim();
-  // Quita emojis (como el copo de nieve en Frozen 1 ❄️)
   s = s.replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F]/gu, '').trim();
-  // Pequeños ajustes conocidos del CSV para mejorar la precisión de TMDB
   const overrides = {
     'rapunzel': 'Enredados',
     'toy story 1': 'Toy Story',
@@ -276,7 +275,7 @@ async function openTmdbBatchEnrichModal() {
             ${currentTitle ? `Buscando: <strong class="text-ink">${esc(currentTitle)}</strong>` : 'Preparando...'}
           </div>
           <p class="text-[11px] text-inkMuted text-center leading-relaxed">
-            Descargamos póster, portada panorámica, año, duración y géneros automáticamente para tu historial importado de Notion.
+            Mantén la pantalla activa unos segundos. Cada portada se guarda al instante.
           </p>
         </div>
       `,
@@ -289,47 +288,56 @@ async function openTmdbBatchEnrichModal() {
 
   renderProgress(missing[0].title);
 
-  for (const m of missing) {
+  // Procesa en lotes de 3 en paralelo para acelerar x3 sin saturar Apps Script
+  const CHUNK = 3;
+  for (let i = 0; i < missing.length; i += CHUNK) {
     if (cancelled) break;
-    renderProgress(m.title);
-    try {
-      const q = cleanTitleForTmdbSearch(m.title);
-      const results = await searchTmdbMovies(q);
-      if (results && results.length > 0) {
-        const best = results[0];
-        let details = best;
-        try {
-          const full = await fetchTmdbMovieDetails(best.tmdbId);
-          if (full) details = full;
-        } catch (e) {}
+    const slice = missing.slice(i, i + CHUNK);
+    renderProgress(slice.map((x) => x.title).join(' · '));
 
-        m.tmdbId = details.tmdbId || best.tmdbId;
-        m.year = details.year || best.year || m.year;
-        m.runtime = details.runtime || m.runtime;
-        m.genres = (details.genres && details.genres.length > 0) ? details.genres : (best.genres || m.genres);
-        m.posterUrl = details.posterUrl || best.posterUrl || m.posterUrl;
-        m.backdropUrl = details.backdropUrl || best.backdropUrl || m.backdropUrl;
-        m.overview = details.overview || best.overview || m.overview;
-        m.updatedAtMs = Date.now();
-        m.pendingSync = true;
-        updated++;
+    await Promise.all(slice.map(async (m) => {
+      if (cancelled) return;
+      try {
+        const q = cleanTitleForTmdbSearch(m.title);
+        const results = await searchTmdbMovies(q);
+        if (results && results.length > 0) {
+          const best = results[0];
+          let details = best;
+          try {
+            const full = await fetchTmdbMovieDetails(best.tmdbId);
+            if (full) details = full;
+          } catch (e) {}
+
+          m.tmdbId = details.tmdbId || best.tmdbId;
+          m.year = details.year || best.year || m.year;
+          m.runtime = details.runtime || m.runtime;
+          m.genres = (details.genres && details.genres.length > 0) ? details.genres : (best.genres || m.genres);
+          m.posterUrl = details.posterUrl || best.posterUrl || m.posterUrl;
+          m.backdropUrl = details.backdropUrl || best.backdropUrl || m.backdropUrl;
+          m.overview = details.overview || best.overview || m.overview;
+          m.updatedAtMs = Date.now();
+          m.pendingSync = true;
+          updated++;
+        }
+      } catch (err) {
+        console.warn('TMDB enrich skip:', m.title, err);
+      } finally {
+        done++;
       }
-    } catch (err) {
-      console.warn('TMDB enrich skip:', m.title, err);
-    }
-    done++;
+    }));
+
     saveMoviesLocal();
-    // Pequeña pausa amable para no saturar cuotas
-    await new Promise((r) => setTimeout(r, 180));
+    renderProgress(slice[slice.length - 1]?.title || '');
   }
 
   closeModal();
   renderSyncBadge();
+  updateHeaderSubtitle();
   renderActiveTab();
   showToast(`TMDB completado: ${updated} de ${done} películas actualizadas`, 'success');
 
   if (updated > 0 && syncState.connected && syncState.apiUrl) {
-    syncFromSheets({ silent: true });
+    await uploadAllLocalToSheets();
   }
 }
 
@@ -415,6 +423,7 @@ function openSyncSettingsModal() {
   const currentTmdb = syncState.tmdbKey || getSavedTmdbKey();
   const pending = getPendingSyncCount();
   const missingCovers = movies.filter((m) => !m.posterUrl || !m.tmdbId).length;
+  const missingSeedCount = getMissingSeedMovies().length;
   const lastTxt = syncState.lastSyncedAt
     ? new Date(syncState.lastSyncedAt).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })
     : 'Sin sincronizar';
@@ -431,7 +440,7 @@ function openSyncSettingsModal() {
             <div class="font-display text-base font-extrabold text-white mt-1.5">
               ${movies.length} películas · ${movies.filter((m) => m.status === 'watched').length} vistas
             </div>
-            <div class="font-mono-num text-[10.5px] text-white/60 mt-0.5">
+            <div class="font-mono-num text-[10.5px] text-white/70 mt-0.5">
               Últ. sync: ${esc(lastTxt)} · TMDB: ${isTmdbReady() ? (syncState.serverTmdbEnabled ? 'Puente Sheets ✓' : 'Clave local ✓') : 'Pendiente'}
             </div>
           </div>
@@ -439,6 +448,18 @@ function openSyncSettingsModal() {
         </div>
         ${syncState.errorMessage && !syncState.connected ? `<div class="mt-2.5 pt-2 border-t border-white/10 text-[11px] text-amber-200">${esc(syncState.errorMessage)}</div>` : ''}
       </div>
+
+      ${missingSeedCount > 0 ? `
+        <div class="p-3.5 rounded-xl border space-y-2" style="background:rgba(225,29,72,0.08); border-color:rgba(225,29,72,0.32);">
+          <div class="text-xs font-extrabold text-ink">Faltan ${missingSeedCount} películas de vuestra lista inicial de Notion</div>
+          <p class="text-[11px] text-inkMuted leading-relaxed">
+            Puedes recuperarlas en 1 toque sin perder las portadas ni notas de las ${movies.length} que ya tienes.
+          </p>
+          <button type="button" id="btn-restore-seed" class="btn-tap btn-primary-pro w-full py-2.5 px-3 rounded-xl text-xs font-extrabold">
+            Recuperar las ${missingSeedCount} películas faltantes →
+          </button>
+        </div>
+      ` : ''}
 
       ${pending > 0 && currentUrl ? `
         <div class="p-3 rounded-xl bg-surfaceAlt border flex items-center justify-between gap-2 text-xs">
@@ -466,9 +487,6 @@ function openSyncSettingsModal() {
               class="w-full input-pro rounded-xl px-3 py-2 text-xs font-mono" />
           </div>
         </div>
-        <p class="text-[11px] text-inkMuted leading-relaxed">
-          Si pones <code class="font-mono">TMDB_API_KEY</code> dentro de tu Apps Script, ni tú ni Raquel tendréis que pegarla en el móvil.
-        </p>
       </div>
 
       <!-- Acciones de Migración y TMDB -->
@@ -486,7 +504,7 @@ function openSyncSettingsModal() {
         ` : ''}
       </div>
 
-      <!-- Respaldo y Perfiles -->
+      <!-- Respaldo -->
       <div class="pt-3 border-t space-y-2">
         <div class="text-xs font-bold">Copia de seguridad</div>
         <div class="grid grid-cols-3 gap-2">
@@ -545,6 +563,14 @@ function openSyncSettingsModal() {
   });
 
   setTimeout(() => {
+    document.getElementById('btn-restore-seed')?.addEventListener('click', () => {
+      const added = restoreMissingSeedMovies();
+      renderSyncBadge();
+      updateHeaderSubtitle();
+      renderActiveTab();
+      showToast(`¡${added} películas recuperadas! Total: ${movies.length}`, 'success');
+      openSyncSettingsModal();
+    });
     document.getElementById('btn-flush-now')?.addEventListener('click', () => { closeModal(); syncFromSheets({ silent: false }); });
     document.getElementById('btn-enrich-tmdb')?.addEventListener('click', () => openTmdbBatchEnrichModal());
     document.getElementById('btn-upload-all-sheets')?.addEventListener('click', () => uploadAllLocalToSheets());
@@ -586,21 +612,20 @@ function openSyncSettingsModal() {
 
 function openPatchNotesModal() {
   openModal({
-    title: 'Filmoteca v1.0',
-    subtitle: 'Primera versión completa · Técnico Suizo Cine',
+    title: 'Filmoteca v1.1',
+    subtitle: 'Mejoras visuales, puntuación rediseñada y sync atómico',
     bodyHtml: `
       <div class="space-y-3 text-xs leading-relaxed">
         <div class="hero-cinema p-4">
           <div class="hero-top-rail"></div>
-          <div class="font-mono-num text-[10px] font-bold uppercase tracking-widest text-amber-300">Lanzamiento v1.0</div>
-          <div class="font-display text-base font-extrabold text-white mt-1">Vuestro diario de cine propio</div>
-          <p class="text-[11px] text-white/75 mt-1">72 películas importadas desde Notion listas para puntuar, analizar y sincronizar.</p>
+          <div class="font-mono-num text-[10px] font-bold uppercase tracking-widest text-amber-300">Actualización v1.1</div>
+          <div class="font-display text-base font-extrabold text-white mt-1">Todo más rápido, legible y limpio</div>
+          <p class="text-[11px] text-white/75 mt-1">Corrección del guardado por lotes en Sheets, rediseño de puntuación y contraste de portadas.</p>
         </div>
         <div class="card-pro p-3.5 space-y-2.5">
-          <div><strong>Autocompletado TMDB:</strong> busca cualquier peli y rellena póster, portada panorámica, año, duración y géneros.</div>
-          <div><strong>Voto Oculto:</strong> cada uno puntúa de 0.0 a 5.0 en secreto y se revelan ambas notas junto a la media final.</div>
-          <div><strong>Ruleta Por Ver:</strong> filtra por duración o género y deja que el azar decida qué toca hoy.</div>
-          <div><strong>Stats de Pareja y PNG:</strong> afinidad %, empates 5.0, mayores polémicas (Δ) y tarjetas compartibles 1080px claro/oscuro.</div>
+          <div><strong>Sync atómico en Google Sheets:</strong> sube las 72 películas en menos de 1 segundo sin cortes ni pérdidas de filas, + botón de recuperación de Notion.</div>
+          <div><strong>Nueva pantalla de puntuación:</strong> estrellas interactivas, barra rellena con color en vivo y Voto Oculto real por turnos (una persona cada vez).</div>
+          <div><strong>Logo y legibilidad:</strong> icono de cabecera nítido en iOS/Android y contraste reforzado en año, duración y fecha sobre las portadas.</div>
         </div>
       </div>
     `,

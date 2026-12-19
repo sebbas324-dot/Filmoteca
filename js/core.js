@@ -1,7 +1,7 @@
 // =========================================================================
 // FILMOTECA v1.0 — MÓDULO CORE (ESTADO, PERFILES, TMDB, CÁLCULO Y UI BASE)
 // =========================================================================
-const APP_VERSION = 'v1.0';
+const APP_VERSION = 'v1.1';
 const GOOGLE_SHEETS_API_URL = 'PEGA_AQUI_TU_URL_EXEC';
 
 const KEYS = {
@@ -638,4 +638,29 @@ function updateHeaderSubtitle(tabName = uiState.activeTab) {
     catalog: `${watchedCount} vistas · ${watchCount} por ver`,
   };
   el.textContent = map[tabName] || 'Diario de Cine';
+}
+
+
+function getMissingSeedMovies() {
+  if (!Array.isArray(window.FILMOTECA_SEED_MOVIES)) return [];
+  const existingIds = new Set(movies.map((m) => m.id));
+  const existingTitles = new Set(movies.map((m) => normStr(m.title)));
+  return window.FILMOTECA_SEED_MOVIES.filter((sm) => {
+    if (existingIds.has(sm.id)) return false;
+    if (existingTitles.has(normStr(sm.title))) return false;
+    return true;
+  });
+}
+
+function restoreMissingSeedMovies() {
+  const missing = getMissingSeedMovies();
+  if (missing.length === 0) return 0;
+  const restored = missing.map((sm) => normalizeMovieRecord({ ...sm, source: 'seed', pendingSync: true }));
+  movies = [...movies, ...restored];
+  // Quita de pendingDeletes si alguno estaba ahí por error
+  const restoredIds = new Set(restored.map((m) => m.id));
+  pendingDeletes = pendingDeletes.filter((id) => !restoredIds.has(id));
+  savePendingDeletesLocal();
+  saveMoviesLocal();
+  return restored.length;
 }
