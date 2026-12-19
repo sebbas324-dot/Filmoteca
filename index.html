@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+
+  <!-- PWA / iOS App Nativa -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Filmoteca" />
+  <meta name="application-name" content="Filmoteca" />
+  <meta id="meta-theme-color" name="theme-color" content="#11090C" />
+  <meta name="description" content="Diario de películas vistas y por ver en pareja, con voto oculto, TMDB, estadísticas y sincronización con Google Sheets." />
+
+  <title>Filmoteca — Diario de Cine</title>
+
+  <link id="dynamic-apple-icon" rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+  <link id="dynamic-favicon" rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link id="dynamic-manifest" rel="manifest" href="./manifest.json" />
+
+  <!-- Tipografías Técnico Suizo: Space Grotesk + Manrope + IBM Plex Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600;700&family=Manrope:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="./styles.css" />
+  <script src="./app.js" defer></script>
+</head>
+<body class="font-sans antialiased">
+<div id="app-bg">
+
+  <!-- ==================== TOP BAR COMPACTA ==================== -->
+  <header class="shrink-0 z-20 header-pro text-white">
+    <div class="max-w-4xl mx-auto px-4 flex items-center justify-between gap-3">
+      <!-- Brand -->
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="header-brand-icon shrink-0" aria-hidden="true">
+          <svg class="w-[22px] h-[22px]" viewBox="0 0 36 36" fill="none">
+            <defs>
+              <linearGradient id="fmGoldGrad" x1="4" y1="4" x2="32" y2="32" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#FFFDF6"/>
+                <stop offset="50%" stop-color="#FDE68A"/>
+                <stop offset="100%" stop-color="#D97706"/>
+              </linearGradient>
+            </defs>
+            <rect x="4" y="8" width="28" height="21" rx="4.5" stroke="url(#fmGoldGrad)" stroke-width="2.1" fill="rgba(225,29,72,0.18)"/>
+            <path d="M4 13.5h28" stroke="url(#fmGoldGrad)" stroke-width="1.8"/>
+            <path d="M10.5 8l3 5.5M18 8l3 5.5M25.5 8l3 5.5" stroke="#FDE68A" stroke-width="1.6" stroke-linecap="round"/>
+            <polygon points="15.5,17.2 15.5,25.2 22.8,21.2" fill="url(#fmGoldGrad)"/>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="header-title-row">
+            <h1 class="font-display text-[16.5px] font-extrabold tracking-tight leading-none text-white truncate">Filmoteca</h1>
+            <button id="app-version-tag" type="button" data-action="open-patch-notes" class="header-version-glass btn-tap" title="Ver novedades">1.0</button>
+          </div>
+          <p id="header-subtitle" class="text-[11px] font-medium text-white/60 mt-0.5 truncate">Diario de Cine</p>
+        </div>
+      </div>
+
+      <!-- Isla de Cristal (Ruleta | Tema | Sync) -->
+      <div class="header-glass-dock">
+        <button id="btn-roulette" type="button" data-action="open-roulette" class="header-dock-btn btn-tap" title="¿Qué vemos hoy? (Ruleta Por ver)" aria-label="Ruleta de películas">
+          <svg class="w-4 h-4 text-amber-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="18" height="18" rx="4"/>
+            <circle cx="8.5" cy="8.5" r="1.15" fill="currentColor" stroke="none"/>
+            <circle cx="15.5" cy="8.5" r="1.15" fill="currentColor" stroke="none"/>
+            <circle cx="12" cy="12" r="1.15" fill="currentColor" stroke="none"/>
+            <circle cx="8.5" cy="15.5" r="1.15" fill="currentColor" stroke="none"/>
+            <circle cx="15.5" cy="15.5" r="1.15" fill="currentColor" stroke="none"/>
+          </svg>
+        </button>
+        <span class="header-dock-sep" aria-hidden="true"></span>
+        <button id="btn-theme-toggle" type="button" class="header-dock-btn btn-tap" title="Cambiar tema claro/oscuro" aria-label="Cambiar tema">
+          <svg id="icon-sun" class="w-4 h-4 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+          </svg>
+          <svg id="icon-moon" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+          </svg>
+        </button>
+        <span class="header-dock-sep" aria-hidden="true"></span>
+        <button id="btn-sync-settings" type="button" class="header-dock-sync is-local btn-tap" title="Sincronización Google Sheets y TMDB">
+          <span class="sync-cloud-wrap" aria-hidden="true">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>
+            <span id="sync-dot" class="sync-status-dot is-warn"></span>
+          </span>
+          <span id="sync-label" class="header-sync-text">Local</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== CONTENIDO PRINCIPAL ==================== -->
+  <main id="main-scroll" class="flex-1 min-h-0 overflow-y-auto overflow-x-hidden">
+    <div class="max-w-4xl w-full mx-auto px-3.5 sm:px-6 pt-4 pb-6">
+      <section id="view-log" class="space-y-4"></section>
+      <section id="view-diary" class="hidden space-y-4"></section>
+      <section id="view-stats" class="hidden space-y-4"></section>
+      <section id="view-catalog" class="hidden space-y-4"></section>
+    </div>
+  </main>
+
+  <!-- ==================== BARRA INFERIOR ==================== -->
+  <nav id="bottom-nav" class="shrink-0 z-20" aria-label="Navegación principal">
+    <div class="max-w-md mx-auto px-2 grid grid-cols-4 gap-0.5">
+      <button type="button" data-nav="log" class="nav-btn btn-tap">
+        <span class="nav-ind"></span>
+        <span class="nav-icon-wrap">
+          <svg class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>
+          </svg>
+        </span>
+        <span class="text-[10px] sm:text-xs font-bold tracking-[-0.01em] leading-none">Registrar</span>
+      </button>
+
+      <button type="button" data-nav="diary" class="nav-btn btn-tap">
+        <span class="nav-ind"></span>
+        <span class="nav-icon-wrap relative">
+          <svg class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4" width="18" height="18" rx="2.5"/><path d="M16 2v4M8 2v4M3 10h18"/>
+          </svg>
+          <span id="nav-diary-badge" class="hidden"></span>
+        </span>
+        <span class="text-[10px] sm:text-xs font-bold tracking-[-0.01em] leading-none">Diario</span>
+      </button>
+
+      <button type="button" data-nav="stats" class="nav-btn btn-tap">
+        <span class="nav-ind"></span>
+        <span class="nav-icon-wrap">
+          <svg class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 3v18h18"/><rect x="7" y="10" width="3" height="7" rx="1"/><rect x="13" y="6" width="3" height="11" rx="1"/><rect x="19" y="13" width="2" height="4" rx="1"/>
+          </svg>
+        </span>
+        <span class="text-[10px] sm:text-xs font-bold tracking-[-0.01em] leading-none">Stats</span>
+      </button>
+
+      <button type="button" data-nav="catalog" class="nav-btn btn-tap">
+        <span class="nav-ind"></span>
+        <span class="nav-icon-wrap">
+          <svg class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="4" width="20" height="16" rx="2.5"/><path d="M7 4v16M17 4v16M2 9.5h5M2 14.5h5M17 9.5h5M17 14.5h5"/>
+          </svg>
+        </span>
+        <span class="text-[10px] sm:text-xs font-bold tracking-[-0.01em] leading-none">Cartelera</span>
+      </button>
+    </div>
+  </nav>
+</div>
+
+<!-- ==================== MODAL / BOTTOM SHEET ==================== -->
+<div id="modal-backdrop" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center sm:p-4 bg-black/55 backdrop-blur-[4px]">
+  <div id="modal-card" class="modal-card-surface rounded-t-[20px] sm:rounded-[20px] max-w-lg w-full flex flex-col shadow-elevated anim-sheet overflow-hidden">
+    <div id="modal-drag-handle" class="sm:hidden flex justify-center pt-2.5 pb-0.5 shrink-0">
+      <div class="w-10 h-1 rounded-full bg-black/15 dark:bg-white/20"></div>
+    </div>
+    <div id="modal-header-bar" class="px-5 pt-3 sm:pt-4 pb-3 border-b border-black/[0.06] dark:border-white/10 flex items-center justify-between gap-3 shrink-0">
+      <div class="flex items-center gap-2 min-w-0 flex-1">
+        <button id="modal-back-btn" type="button" class="modal-back-btn btn-tap hidden" aria-label="Volver">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+        </button>
+        <div class="min-w-0">
+          <h3 id="modal-title" class="font-display text-base sm:text-lg font-extrabold text-ink dark:text-white truncate"></h3>
+          <p id="modal-subtitle" class="text-[11px] text-inkMuted dark:text-white/60 hidden mt-0.5 truncate"></p>
+        </div>
+      </div>
+      <button id="modal-close-x" type="button" class="btn-tap w-8 h-8 rounded-full bg-black/5 dark:bg-white/10 hover:bg-black/10 dark:hover:bg-white/15 flex items-center justify-center text-inkMuted dark:text-white/75 shrink-0" aria-label="Cerrar">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div id="modal-body" class="p-4 sm:p-5 overflow-y-auto flex-1 text-sm text-ink dark:text-white/90"></div>
+    <div id="modal-actions" class="px-4 sm:px-5 py-3.5 border-t border-black/[0.06] dark:border-white/10 bg-white/80 dark:bg-black/25 flex flex-wrap items-center justify-end gap-2 shrink-0"></div>
+  </div>
+</div>
+
+<!-- ==================== TOASTS ==================== -->
+<div id="toast-container" class="fixed top-20 left-1/2 -translate-x-1/2 z-[60] pointer-events-none flex flex-col items-center gap-2 w-full max-w-xs px-4"></div>
+</body>
+</html>
