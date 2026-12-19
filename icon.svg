@@ -1,23 +1,39 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#19090F"/>
-      <stop offset="55%" stop-color="#2B0E18"/>
-      <stop offset="100%" stop-color="#0B0B0D"/>
+    <radialGradient id="gTL" cx="14%" cy="14%" r="70%">
+      <stop offset="0%" stop-color="#7B102E"/>
+      <stop offset="100%" stop-color="#16090E" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="gBR" cx="90%" cy="88%" r="68%">
+      <stop offset="0%" stop-color="#6B3710"/>
+      <stop offset="100%" stop-color="#16090E" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="goldFilm" x1="0" y1="0.25" x2="0" y2="0.78">
+      <stop offset="0%" stop-color="#FFFDF4"/>
+      <stop offset="35%" stop-color="#FDE8A6"/>
+      <stop offset="70%" stop-color="#EFC05E"/>
+      <stop offset="100%" stop-color="#CA841E"/>
     </linearGradient>
-    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#FFFBEB"/>
-      <stop offset="48%" stop-color="#FDE68A"/>
-      <stop offset="100%" stop-color="#D97706"/>
+    <linearGradient id="goldBorder" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FEEC8A"/>
+      <stop offset="100%" stop-color="#F0C448"/>
     </linearGradient>
-    <linearGradient id="crimson" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#E11D48"/>
-      <stop offset="100%" stop-color="#881337"/>
-    </linearGradient>
+    <mask id="filmCutout">
+      <rect width="512" height="512" fill="black"/>
+      <rect x="116" y="132" width="280" height="248" rx="38" fill="white"/>
+      <rect x="179" y="165" width="154" height="182" rx="12" fill="black"/>
+      <rect x="133" y="174" width="29" height="36" rx="8" fill="black"/>
+      <rect x="133" y="238" width="29" height="36" rx="8" fill="black"/>
+      <rect x="133" y="302" width="29" height="36" rx="8" fill="black"/>
+      <rect x="350" y="174" width="29" height="36" rx="8" fill="black"/>
+      <rect x="350" y="238" width="29" height="36" rx="8" fill="black"/>
+      <rect x="350" y="302" width="29" height="36" rx="8" fill="black"/>
+      <polygon points="228,213 228,299 302,256" fill="white"/>
+    </mask>
   </defs>
-  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
-  <rect x="78" y="132" width="356" height="252" rx="34" fill="none" stroke="url(#gold)" stroke-width="16"/>
-  <rect x="78" y="132" width="356" height="56" rx="22" fill="url(#crimson)" opacity="0.92"/>
-  <path d="M138 132 L176 188 M218 132 L256 188 M298 132 L336 188 M378 132 L416 188" stroke="#FFFBEB" stroke-width="14" stroke-linecap="round" opacity="0.88"/>
-  <polygon points="228,236 228,334 316,285" fill="url(#gold)"/>
+  <rect width="512" height="512" rx="112" fill="#16090E"/>
+  <rect width="512" height="512" rx="112" fill="url(#gTL)"/>
+  <rect width="512" height="512" rx="112" fill="url(#gBR)"/>
+  <rect x="37" y="37" width="438" height="438" rx="95" fill="none" stroke="url(#goldBorder)" stroke-width="4.5" opacity="0.92"/>
+  <rect width="512" height="512" fill="url(#goldFilm)" mask="url(#filmCutout)"/>
 </svg>

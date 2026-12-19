@@ -4,7 +4,7 @@
 1. Descomprime este archivo y sube todos los archivos (manteniendo la carpeta `js/`) a un repositorio nuevo en GitHub (ej. `Filmoteca`).
 2. En tu repositorio ve a **Settings → Pages → Branch: main → Save**.
 3. En un minuto tendrás tu web activa y lista para añadir a la pantalla de inicio del iPhone/iPad/Android.
-*(Las imágenes PNG de icono `icon-192.png`, `icon-512.png` y `apple-touch-icon.png` las añadiremos en el siguiente paso; mientras tanto la app usa `icon.svg` sin errores).*
+Incluye ya todos los iconos listos (`icon-192.png`, `icon-512.png`, `apple-touch-icon.png` e `icon.svg`).
 
 ## 2. Conectar Google Sheets + TMDB (2 minutos)
 1. Crea una Hoja de cálculo nueva en Google Sheets.
