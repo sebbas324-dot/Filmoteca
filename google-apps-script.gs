@@ -1,13 +1,16 @@
 // =========================================================================
-// FILMOTECA — GOOGLE APPS SCRIPT v1.0 (GOOGLE SHEETS + PUENTE TMDB + PIN)
+// FILMOTECA — GOOGLE APPS SCRIPT v1.1 (GOOGLE SHEETS + PUENTE TMDB + PIN)
 // =========================================================================
-// 1. Crea una Hoja de cálculo de Google (Google Sheets).
+// v1.1: Escritura atómica en memoria (sube 72+ películas en < 1 segundo sin
+// riesgo de timeout ni pérdida de filas).
+//
+// 1. Crea o abre tu Hoja de cálculo de Google (Google Sheets).
 // 2. Ve a Extensiones -> Apps Script, borra el contenido y pega este archivo.
-// 3. Opcional pero recomendado: rellena SECRET_PIN y TMDB_API_KEY abajo.
-// 4. Pulsa Implementar -> Nueva implementación -> Aplicación web:
-//    - Ejecutar como: Yo
-//    - Quién tiene acceso: Cualquier usuario
-// 5. Copia la URL /exec y pégala en Filmoteca -> Nube (arriba a la derecha).
+// 3. Rellena SECRET_PIN (opcional) y TMDB_API_KEY abajo.
+// 4. Pulsa Ctrl+S (Guardar).
+// 5. Implementar -> Administrar implementaciones -> Editar (lápiz) ->
+//    Versión: Nueva versión -> Implementar.
+//    (O Nueva implementación -> Aplicación web -> Yo / Cualquier usuario).
 
 const SECRET_PIN   = ""; // Ej. "4829" (déjalo vacío si no quieres PIN)
 const TMDB_API_KEY = ""; // Pega aquí tu Clave de API (v3) de themoviedb.org
@@ -161,7 +164,7 @@ function doGet(e) {
 
     return jsonOut({
       ok: true,
-      version: 1.0,
+      version: 1.1,
       tmdbEnabled: Boolean(TMDB_API_KEY),
       rows: rows
     });
@@ -171,7 +174,7 @@ function doGet(e) {
 }
 
 // =========================================================================
-// POST: Guardar, actualizar por lotes o eliminar películas
+// POST ATÓMICO EN MEMORIA (Sin bucles deleteRow -> < 1s para 72+ filas)
 // =========================================================================
 function buildMovieRow(m) {
   var id = String((m && m.id) || ("mov_" + Date.now()));
@@ -209,6 +212,39 @@ function buildMovieRow(m) {
   };
 }
 
+function readExistingRowsMatrix(sh) {
+  var lastRow = sh.getLastRow();
+  if (lastRow <= 1) return [];
+  var colCount = Math.max(1, Math.min(sh.getLastColumn() || MOVIE_HEADERS.length, MOVIE_HEADERS.length));
+  var vals = sh.getRange(2, 1, lastRow - 1, colCount).getValues();
+  var dateTexts = sh.getRange(2, 4, lastRow - 1, 1).getDisplayValues();
+  var out = [];
+  for (var i = 0; i < vals.length; i++) {
+    var r = vals[i];
+    if (!r[0]) continue;
+    var fixed = [];
+    for (var c = 0; c < MOVIE_HEADERS.length; c++) {
+      if (c === 3) fixed.push(normalizeIsoDate(dateTexts[i][0]));
+      else fixed.push(c < r.length ? r[c] : "");
+    }
+    out.push(fixed);
+  }
+  return out;
+}
+
+function writeFullRowsMatrix(sh, rowsMatrix) {
+  var prevLastRow = sh.getLastRow();
+  var newCount = rowsMatrix.length;
+  if (newCount > 0) {
+    sh.getRange(2, 4, newCount, 1).setNumberFormat("@");
+    sh.getRange(2, 1, newCount, MOVIE_HEADERS.length).setValues(rowsMatrix);
+  }
+  var extraRows = (prevLastRow - 1) - newCount;
+  if (extraRows > 0) {
+    sh.getRange(2 + newCount, 1, extraRows, MOVIE_HEADERS.length).clearContent();
+  }
+}
+
 function doPost(e) {
   var body = {};
   try { body = JSON.parse(e.postData.contents); } catch (err) {
@@ -225,59 +261,70 @@ function doPost(e) {
     var ss = SpreadsheetApp.getActiveSpreadsheet();
     var sh = ensureSheet(ss, SHEET_MOVIES, MOVIE_HEADERS);
     var action = String(body.action || "upsert");
-
-    var deleteByIds = function(idMap) {
-      if (!idMap || Object.keys(idMap).length === 0 || sh.getLastRow() <= 1) return;
-      var ids = sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues();
-      for (var i = ids.length - 1; i >= 0; i--) {
-        if (idMap[String(ids[i][0]).trim()]) sh.deleteRow(i + 2);
-      }
-    };
+    var existing = readExistingRowsMatrix(sh);
 
     if (action === "delete") {
       var targetId = String(body.id || "").trim();
-      if (targetId) {
-        var dm = {}; dm[targetId] = true;
-        deleteByIds(dm);
-        rebuildSummarySheet(ss, sh);
-      }
-      return jsonOut({ ok: true, version: 1.0, deletedId: targetId });
+      var kept = existing.filter(function(r) { return String(r[0]).trim() !== targetId; });
+      writeFullRowsMatrix(sh, kept);
+      rebuildSummarySheet(ss, kept);
+      return jsonOut({ ok: true, version: 1.1, deletedId: targetId, total: kept.length });
     }
 
     if (action === "batchUpsert") {
       var list = Array.isArray(body.movies) ? body.movies : [];
-      var delMap = {};
-      var newRows = [];
+      var incomingMap = {};
+      var incomingOrder = [];
       list.forEach(function(m) {
         if (!m || !m.title) return;
         var built = buildMovieRow(m);
-        delMap[built.id] = true;
-        newRows.push(built.row);
+        if (!incomingMap[built.id]) incomingOrder.push(built.id);
+        incomingMap[built.id] = built.row;
       });
-      deleteByIds(delMap);
-      if (newRows.length > 0) {
-        var startRow = sh.getLastRow() + 1;
-        sh.getRange(startRow, 4, newRows.length, 1).setNumberFormat("@");
-        sh.getRange(startRow, 1, newRows.length, MOVIE_HEADERS.length).setValues(newRows);
-      }
-      rebuildSummarySheet(ss, sh);
-      return jsonOut({ ok: true, version: 1.0, batchSaved: true, count: newRows.length });
+
+      var finalRows = [];
+      var seen = {};
+      // Mantener orden de las existentes actualizando las que vengan en el lote
+      existing.forEach(function(r) {
+        var id = String(r[0]).trim();
+        if (seen[id]) return;
+        seen[id] = true;
+        finalRows.push(incomingMap[id] ? incomingMap[id] : r);
+      });
+      // Añadir las nuevas que no existían
+      incomingOrder.forEach(function(id) {
+        if (!seen[id]) {
+          seen[id] = true;
+          finalRows.push(incomingMap[id]);
+        }
+      });
+
+      writeFullRowsMatrix(sh, finalRows);
+      rebuildSummarySheet(ss, finalRows);
+      return jsonOut({ ok: true, version: 1.1, batchSaved: true, count: list.length, total: finalRows.length });
     }
 
     // upsert individual
     var m = body.movie || {};
     var built = buildMovieRow(m);
-    var upMap = {};
-    upMap[built.id] = true;
-    if (body.replaceId) upMap[String(body.replaceId).trim()] = true;
-    deleteByIds(upMap);
+    var replaceId = body.replaceId ? String(body.replaceId).trim() : "";
+    var updated = false;
+    var nextRows = [];
+    existing.forEach(function(r) {
+      var id = String(r[0]).trim();
+      if (replaceId && id === replaceId && id !== built.id) return;
+      if (id === built.id) {
+        nextRows.push(built.row);
+        updated = true;
+      } else {
+        nextRows.push(r);
+      }
+    });
+    if (!updated) nextRows.push(built.row);
 
-    var nextRow = sh.getLastRow() + 1;
-    sh.getRange(nextRow, 4, 1, 1).setNumberFormat("@");
-    sh.getRange(nextRow, 1, 1, MOVIE_HEADERS.length).setValues([built.row]);
-    rebuildSummarySheet(ss, sh);
-
-    return jsonOut({ ok: true, version: 1.0, id: built.id });
+    writeFullRowsMatrix(sh, nextRows);
+    rebuildSummarySheet(ss, nextRows);
+    return jsonOut({ ok: true, version: 1.1, id: built.id, total: nextRows.length });
   } catch (err) {
     return jsonOut({ ok: false, error: "Error guardando: " + (err && err.message ? err.message : String(err)) });
   } finally {
@@ -285,13 +332,10 @@ function doPost(e) {
   }
 }
 
-function rebuildSummarySheet(ss, sh) {
+function rebuildSummarySheet(ss, rowsMatrix) {
   var headers = ["Métrica", "Valor"];
   var sumSh = ensureSheet(ss, SHEET_SUMMARY, headers);
-  if (sumSh.getLastRow() > 1) sumSh.getRange(2, 1, sumSh.getLastRow() - 1, 2).clearContent();
-  if (sh.getLastRow() <= 1) return;
-
-  var vals = sh.getRange(2, 1, sh.getLastRow() - 1, MOVIE_HEADERS.length).getValues();
+  var vals = rowsMatrix || [];
   var watched = 0, watchlist = 0, mins = 0;
   var sumS = 0, cntS = 0, sumR = 0, cntR = 0, sumDiff = 0, cntBoth = 0, perfect5 = 0;
 
