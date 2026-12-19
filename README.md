@@ -1,24 +1,13 @@
-# Filmoteca v1.0 — Guía rápida de puesta en marcha
+# Filmoteca v1.1 — Guía de actualización y puesta en marcha
 
-## 1. Subir a GitHub Pages
-1. Descomprime este archivo y sube todos los archivos (manteniendo la carpeta `js/`) a un repositorio nuevo en GitHub (ej. `Filmoteca`).
-2. En tu repositorio ve a **Settings → Pages → Branch: main → Save**.
-3. En un minuto tendrás tu web activa y lista para añadir a la pantalla de inicio del iPhone/iPad/Android.
-Incluye ya todos los iconos listos (`icon-192.png`, `icon-512.png`, `apple-touch-icon.png` e `icon.svg`).
+## Qué se ha corregido en v1.1
+- **Google Apps Script v1.1 (escritura atómica):** Sube 72+ películas en menos de 1 segundo sin borrar filas una por una (evita el corte de 30 s que dejaba solo 18 filas).
+- **Recuperar las 72 películas en 1 toque:** En el menú de la nube aparece el botón **Recuperar las películas faltantes** para devolver las que se perdieron sin borrar las portadas de las que ya tienes.
+- **Logo superior nítido:** Usa el icono PNG dorado directamente (visible en iOS, Android y PC).
+- **Textos 100 % legibles:** Se añadieron todas las clases de contraste sobre fotos (año, duración, fecha) y un degradado inferior más limpio.
+- **Puntuación rediseñada:** Estrellas interactivas + barra rellena con color en tiempo real + Voto Oculto real por turnos (una persona cada vez).
 
-## 2. Conectar Google Sheets + TMDB (2 minutos)
-1. Crea una Hoja de cálculo nueva en Google Sheets.
-2. Entra en **Extensiones → Apps Script**, borra el código inicial y pega el contenido de `google-apps-script.gs`.
-3. Arriba del script rellena:
-   - `SECRET_PIN`: tu PIN secreto (opcional, recomendado).
-   - `TMDB_API_KEY`: tu Clave de API (v3) gratuita de `themoviedb.org`.
-4. Pulsa **Implementar → Nueva implementación → Aplicación web**:
-   - **Ejecutar como:** Yo
-   - **Quién tiene acceso:** Cualquier usuario
-5. Copia la URL terminada en `/exec`.
-
-## 3. Activar en la app y cargar portadas
-1. Abre tu Filmoteca, pulsa el botón de la nube arriba a la derecha, pega tu URL `/exec` y tu PIN, y pulsa **Guardar y conectar**.
-2. Tus **72 películas de Notion** (45 Vistas + 27 Por ver) ya vienen precargadas en la app:
-   - Pulsa **Descargar portadas y duración con TMDB** para traer pósteres, portadas panorámicas, año, duración y géneros automáticamente.
-   - Pulsa **Subir las 72 películas locales a Google Sheets** para guardarlas en tu hoja de cálculo (también incluye `filmoteca_import_sheets.csv` por si prefieres importar el CSV directamente en Google Sheets).
+## Cómo actualizar si ya subiste la v1.0
+1. **En Apps Script (MUY IMPORTANTE):** Abre tu Google Sheets → **Extensiones → Apps Script**, sustituye el código por el nuevo `google-apps-script.gs` (manteniendo tu `TMDB_API_KEY` y tu `SECRET_PIN`), pulsa **Ctrl + S** y ve a **Implementar → Administrar implementaciones → Editar (lápiz) → Versión: Nueva versión → Implementar**.
+2. **En GitHub:** Sustituye los archivos del repositorio por los de esta carpeta `Filmoteca/` (manteniendo la carpeta `js/`).
+3. **En Filmoteca (móvil/PC):** Recarga la app hasta ver **1.1** arriba. Entra en la nube, pulsa **Recuperar las películas faltantes**, luego **Descargar portadas y duración con TMDB** y por último **Subir a Google Sheets**.
