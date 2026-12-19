@@ -1,21 +1,25 @@
 // =========================================================================
-// FILMOTECA v1.0 — MÓDULO LAZY: RULETA DE "POR VER" (SELECTOR ALEATORIO)
+// FILMOTECA v1.4 — MÓDULO LAZY: RULETA POR VER (PRIORIDAD, ESTRENOS, TRÁILER)
 // =========================================================================
 const rouletteState = {
   maxRuntime: 0, // 0 = cualquiera, 100, 120
   genre: 'all',
-  proposer: 'all',
+  onlyPriority: false,
+  includeSeries: false,
   rolling: false,
   winnerId: '',
+  winnerTrailer: '',
   rafId: null,
 };
 
 function getRoulettePool() {
   return movies.filter((m) => {
     if (m.status !== 'watchlist') return false;
+    if (!rouletteState.includeSeries && isTvItem(m)) return false;
+    if (isUpcomingRelease(m)) return false;
+    if (rouletteState.onlyPriority && !m.priority) return false;
     if (rouletteState.maxRuntime > 0 && m.runtime && m.runtime > rouletteState.maxRuntime) return false;
     if (rouletteState.genre !== 'all' && !(m.genres || []).includes(rouletteState.genre)) return false;
-    if (rouletteState.proposer !== 'all' && normStr(m.proposedBy) !== normStr(rouletteState.proposer)) return false;
     return true;
   });
 }
@@ -30,7 +34,12 @@ function openRouletteModal() {
   const renderModal = (reelItems = null) => {
     const pool = getRoulettePool();
     const winner = rouletteState.winnerId ? movies.find((m) => m.id === rouletteState.winnerId) : null;
-    const allWatchGenres = [...new Set(movies.filter((m) => m.status === 'watchlist').flatMap((m) => m.genres || []))].slice(0, 8);
+    const allWatchlist = movies.filter((m) => m.status === 'watchlist');
+    const upcomingSkipped = allWatchlist.filter((m) => (!rouletteState.includeSeries ? !isTvItem(m) : true) && isUpcomingRelease(m)).length;
+    const hasPriority = allWatchlist.some((m) => m.priority && !isUpcomingRelease(m) && (rouletteState.includeSeries || !isTvItem(m)));
+    const hasTvWatchlist = allWatchlist.some((m) => isTvItem(m) && !isUpcomingRelease(m));
+    const allWatchGenres = [...new Set(allWatchlist.filter((m) => (rouletteState.includeSeries || !isTvItem(m)) && !isUpcomingRelease(m)).flatMap((m) => m.genres || []))].slice(0, 8);
+    const winnerTrailer = winner ? (winner.meta?.trailerUrl || rouletteState.winnerTrailer || '') : '';
 
     const stageHtml = reelItems ? `
       <div class="reel-stage space-y-3">
@@ -71,7 +80,21 @@ function openRouletteModal() {
             ${winner.overview ? `<p class="text-[11px] text-white/70 line-clamp-2 mt-1.5">${esc(winner.overview)}</p>` : ''}
           </div>
         </div>
-        <div class="grid grid-cols-2 gap-2 pt-1 relative z-10">
+
+        <div class="flex flex-wrap gap-2 pt-1 relative z-10">
+          ${winnerTrailer ? `
+            <a href="${esc(winnerTrailer)}" target="_blank" rel="noopener noreferrer"
+              class="btn-tap flex-1 py-2 px-3 rounded-xl bg-white/15 border border-white/15 text-xs font-extrabold text-white text-center inline-flex items-center justify-center gap-1.5">
+              <span>▶ Ver tráiler</span>
+            </a>
+          ` : ''}
+          <button type="button" data-rl="open-detail" data-id="${esc(winner.id)}"
+            class="btn-tap flex-1 py-2 px-3 rounded-xl bg-white/10 border border-white/15 text-xs font-bold text-white">
+            Dónde ver / Ficha
+          </button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 relative z-10">
           <button type="button" data-rl="roll" class="btn-tap py-2.5 rounded-xl bg-white/10 border border-white/15 text-xs font-bold text-white">
             Girar otra vez
           </button>
@@ -84,7 +107,8 @@ function openRouletteModal() {
       <div class="hero-cinema p-5 text-center space-y-2">
         <div class="hero-top-rail"></div>
         <div class="font-display text-base font-extrabold text-white">¿Qué vemos hoy?</div>
-        <p class="text-xs text-white/70">${pool.length} ${pool.length === 1 ? 'película disponible' : 'películas disponibles'} con estos filtros.</p>
+        <p class="text-xs text-white/75">${pool.length} ${pool.length === 1 ? 'película disponible' : 'películas disponibles'} listas para ver.</p>
+        ${upcomingSkipped > 0 ? `<div class="font-mono-num text-[10px] text-amber-200">🗓 ${upcomingSkipped} ${upcomingSkipped === 1 ? 'estreno futuro excluido' : 'estrenos futuros excluidos'} automáticamente</div>` : ''}
       </div>
     `);
 
@@ -95,11 +119,26 @@ function openRouletteModal() {
         ${!winner ? `
           <button type="button" data-rl="roll" ${pool.length === 0 || rouletteState.rolling ? 'disabled' : ''}
             class="btn-tap btn-primary-pro w-full py-3 rounded-xl font-display text-sm font-extrabold disabled:opacity-40">
-            ${rouletteState.rolling ? 'Eligiendo...' : (pool.length > 0 ? `Girar ruleta (${pool.length} pelis)` : 'Sin películas con estos filtros')}
+            ${rouletteState.rolling ? 'Eligiendo...' : (pool.length > 0 ? `Girar ruleta (${pool.length})` : 'Sin títulos con estos filtros')}
           </button>
         ` : ''}
 
         <div class="card-pro p-3.5 space-y-3">
+          ${(hasPriority || hasTvWatchlist) ? `
+            <div class="flex flex-wrap gap-1.5">
+              ${hasPriority ? `
+                <button type="button" data-rl="toggle-priority" class="btn-tap chip-pill is-gold ${rouletteState.onlyPriority ? 'is-active' : ''}">
+                  ★ Solo Próximas
+                </button>
+              ` : ''}
+              ${hasTvWatchlist ? `
+                <button type="button" data-rl="toggle-series" class="btn-tap chip-pill ${rouletteState.includeSeries ? 'is-active' : ''}">
+                  ${rouletteState.includeSeries ? '✓ Incluyendo series' : '+ Incluir series'}
+                </button>
+              ` : ''}
+            </div>
+          ` : ''}
+
           <div class="space-y-1.5">
             <div class="font-mono-num text-[9.5px] font-bold uppercase tracking-wider text-inkMuted">Duración máxima</div>
             <div class="flex flex-wrap gap-1.5">
@@ -126,7 +165,7 @@ function openRouletteModal() {
 
     openModal({
       title: 'Ruleta · Por ver',
-      subtitle: 'Deja que el azar elija la película de hoy',
+      subtitle: 'Deja que el azar elija qué toca hoy',
       bodyHtml,
       actions: [{ label: 'Cerrar' }],
     });
@@ -143,6 +182,18 @@ function openRouletteModal() {
         rouletteState.genre = btn.dataset.val || 'all';
         rouletteState.winnerId = '';
         renderModal();
+      } else if (act === 'toggle-priority') {
+        rouletteState.onlyPriority = !rouletteState.onlyPriority;
+        rouletteState.winnerId = '';
+        renderModal();
+      } else if (act === 'toggle-series') {
+        rouletteState.includeSeries = !rouletteState.includeSeries;
+        rouletteState.winnerId = '';
+        renderModal();
+      } else if (act === 'open-detail') {
+        const id = btn.dataset.id;
+        pushCurrentModalToStack(() => openRouletteModal());
+        openMovieDetailModal(id);
       } else if (act === 'watch-winner') {
         const id = btn.dataset.id;
         closeModal();
@@ -156,6 +207,19 @@ function openRouletteModal() {
   renderModal();
 }
 
+function hydrateWinnerTrailer(winner, renderModal) {
+  rouletteState.winnerTrailer = winner?.meta?.trailerUrl || '';
+  if (!winner || rouletteState.winnerTrailer || !winner.tmdbId || !isTmdbReady()) return;
+  fetchTmdbMovieDetails(winner.tmdbId, isTvItem(winner) ? 'tv' : 'movie')
+    .then((det) => {
+      if (det && det.trailerUrl && rouletteState.winnerId === winner.id) {
+        rouletteState.winnerTrailer = det.trailerUrl;
+        renderModal();
+      }
+    })
+    .catch(() => {});
+}
+
 function spinMovieRoulette(renderModal) {
   const pool = getRoulettePool();
   if (pool.length === 0) return;
@@ -166,6 +230,7 @@ function spinMovieRoulette(renderModal) {
   if (pool.length === 1) {
     rouletteState.winnerId = winner.id;
     renderModal();
+    hydrateWinnerTrailer(winner, renderModal);
     return;
   }
 
@@ -177,6 +242,7 @@ function spinMovieRoulette(renderModal) {
 
   rouletteState.rolling = true;
   rouletteState.winnerId = '';
+  rouletteState.winnerTrailer = '';
   renderModal(reel);
 
   requestAnimationFrame(() => {
@@ -186,10 +252,11 @@ function spinMovieRoulette(renderModal) {
       rouletteState.rolling = false;
       rouletteState.winnerId = winner.id;
       renderModal();
+      hydrateWinnerTrailer(winner, renderModal);
       return;
     }
 
-    const stride = 122; // 112px card + 10px gap
+    const stride = 122;
     const targetShift = Math.max(0, stopIdx * stride + 56 - (vp.clientWidth / 2));
     const startTs = performance.now();
     const dur = 1650;
@@ -204,7 +271,10 @@ function spinMovieRoulette(renderModal) {
         rouletteState.rolling = false;
         rouletteState.winnerId = winner.id;
         try { if (navigator.vibrate) navigator.vibrate([12, 35, 18]); } catch (e) {}
-        setTimeout(() => renderModal(), 340);
+        setTimeout(() => {
+          renderModal();
+          hydrateWinnerTrailer(winner, renderModal);
+        }, 340);
       }
     };
     rouletteState.rafId = requestAnimationFrame(tick);

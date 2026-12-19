@@ -1,5 +1,5 @@
 // =========================================================================
-// FILMOTECA v1.2 — TAB 1: REGISTRAR / PUNTUAR (MEDIAS ESTRELLAS 0.5 + VOTO OCULTO)
+// FILMOTECA v1.4 — TAB 1: REGISTRAR / PUNTUAR (MULTI TMDB + SERIES + PRIORIDAD)
 // =========================================================================
 let _tmdbSearchTimer = null;
 
@@ -8,11 +8,13 @@ function startEditingMovie(movieId, { forceWatched = false } = {}) {
   if (!m) return;
   const vs = getMovieVoteState(m);
   const bothPresent = m.ratingSebas !== null && m.ratingRaquel !== null;
+  const mt = m.meta || {};
 
   draft = {
     editingId: m.id,
     editingCreatedAtMs: m.createdAtMs,
     title: m.title,
+    mediaType: isTvItem(m) ? 'tv' : 'movie',
     status: forceWatched ? 'watched' : m.status,
     dateWatched: (forceWatched && !m.dateWatched) ? todayISO() : (m.dateWatched || todayISO()),
     place: m.place || '',
@@ -22,17 +24,31 @@ function startEditingMovie(movieId, { forceWatched = false } = {}) {
     ratingRaquel: m.ratingRaquel,
     soloMode: Boolean(m.soloMode),
     rateBothHere: Boolean(bothPresent && !vs.isHiddenForMe),
+    clearSebas: false,
+    clearRaquel: false,
     blindMode: false,
     blindTurn: 'sebas',
     blindSebasLocked: false,
     blindRaquelLocked: false,
+    priority: Boolean(m.priority || mt.priority),
+    season: Math.max(1, Number(mt.season || 1)),
+    episode: Math.max(1, Number(mt.episode || 1)),
+    seasonsCount: mt.seasonsCount || null,
+    episodesCount: mt.episodesCount || null,
     tmdbId: m.tmdbId,
     year: m.year,
+    releaseDate: m.releaseDate || mt.releaseDate || '',
     runtime: m.runtime,
     genres: Array.isArray(m.genres) ? [...m.genres] : [],
     posterUrl: m.posterUrl || '',
     backdropUrl: m.backdropUrl || '',
     overview: m.overview || '',
+    tmdbVote: mt.tmdbVote ?? null,
+    trailerUrl: mt.trailerUrl || '',
+    collection: mt.collection || null,
+    director: mt.director || '',
+    studio: mt.studio || '',
+    cast: Array.isArray(mt.cast) ? [...mt.cast] : [],
   };
   uiState.logSearchQuery = '';
   uiState.logTmdbResults = [];
@@ -54,13 +70,20 @@ function cancelEditingMovie() {
 
 async function applyTmdbPickToDraft(item) {
   if (!item) return;
+  const mType = item.mediaType === 'tv' ? 'tv' : 'movie';
   draft.title = item.title || draft.title;
+  draft.mediaType = mType;
   draft.tmdbId = item.tmdbId || null;
   draft.year = item.year || null;
+  draft.releaseDate = item.releaseDate || '';
   draft.genres = Array.isArray(item.genres) ? item.genres : [];
   draft.posterUrl = item.posterUrl || '';
   draft.backdropUrl = item.backdropUrl || '';
   draft.overview = item.overview || '';
+  draft.tmdbVote = item.tmdbVote ?? null;
+  if (mType === 'tv' && draft.status === 'watched' && !draft.editingId) {
+    // Si añade una serie nueva sin especificar, suele estar empezándola o por ver; dejamos la pestaña elegida pero habilitamos Viendo
+  }
   uiState.logSearchQuery = '';
   uiState.logTmdbResults = [];
   uiState.logTmdbError = '';
@@ -69,9 +92,18 @@ async function applyTmdbPickToDraft(item) {
 
   if (item.tmdbId) {
     try {
-      const full = await fetchTmdbMovieDetails(item.tmdbId);
+      const full = await fetchTmdbMovieDetails(item.tmdbId, mType);
       if (full && draft.tmdbId === item.tmdbId) {
         draft.runtime = full.runtime || draft.runtime;
+        draft.releaseDate = full.releaseDate || draft.releaseDate;
+        draft.tmdbVote = full.tmdbVote ?? draft.tmdbVote;
+        draft.trailerUrl = full.trailerUrl || draft.trailerUrl;
+        draft.collection = full.collection || draft.collection;
+        draft.director = full.director || draft.director;
+        draft.studio = full.studio || draft.studio;
+        draft.cast = Array.isArray(full.cast) ? full.cast : draft.cast;
+        draft.seasonsCount = full.seasonsCount || draft.seasonsCount;
+        draft.episodesCount = full.episodesCount || draft.episodesCount;
         if (full.genres && full.genres.length > 0) draft.genres = full.genres;
         if (full.posterUrl) draft.posterUrl = full.posterUrl;
         if (full.backdropUrl) draft.backdropUrl = full.backdropUrl;
@@ -111,7 +143,6 @@ function renderModernVoterCard(personKey, label, scoreVal, colorHex, { turnHint 
         </div>
       </div>
 
-      <!-- Fila 2: Medias estrellas interactivas (0.5 en 0.5) -->
       <div class="flex items-center justify-between gap-2">
         <div class="flex items-center gap-0.5" id="log-stars-${personKey}">
           ${renderHalfStarPickerHtml(personKey, scoreVal, colorHex, 'set-score')}
@@ -122,7 +153,6 @@ function renderModernVoterCard(personKey, label, scoreVal, colorHex, { turnHint 
         ` : `<span class="font-mono-num text-[10px] text-inkMuted">0.5 en ★ · 0.1 barra</span>`}
       </div>
 
-      <!-- Fila 3: Slider decimal (0.1 en 0.1) -->
       <div class="pt-0.5">
         <input type="range" min="0" max="5" step="0.1" value="${numVal}"
           data-score-slider="${personKey}"
@@ -178,14 +208,16 @@ function renderLogTab() {
   const container = document.getElementById('view-log');
   if (!container) return;
 
+  const isTv = draft.mediaType === 'tv';
   const isWatched = draft.status === 'watched';
+  const isWatching = draft.status === 'watching';
+  const isWatchlist = draft.status === 'watchlist';
   const avg = computeAverageRating(draft.ratingSebas, draft.ratingRaquel);
   const diff = (draft.ratingSebas !== null && draft.ratingRaquel !== null)
     ? Math.round(Math.abs(draft.ratingSebas - draft.ratingRaquel) * 10) / 10
     : null;
   const tmdbReady = isTmdbReady();
 
-  // Comprobar si estamos editando una película donde la OTRA persona ya votó en secreto
   const editingMovie = draft.editingId ? movies.find((m) => m.id === draft.editingId) : null;
   const editingVs = editingMovie ? getMovieVoteState(editingMovie) : null;
   const isEditingHiddenOther = Boolean(editingVs && editingVs.isHiddenForMe);
@@ -198,11 +230,17 @@ function renderLogTab() {
           : renderMoviePosterFallbackHtml({ title: draft.title }, true)}
       </div>
       <div class="min-w-0 flex-1">
-        <div class="font-display text-sm font-extrabold text-ink truncate">${esc(draft.title)}</div>
+        <div class="flex items-center gap-1.5 min-w-0">
+          <span class="media-type-pill ${isTv ? 'is-tv' : 'is-movie'} shrink-0">${isTv ? 'SERIE' : 'PELI'}</span>
+          <div class="font-display text-sm font-extrabold text-ink truncate">${esc(draft.title)}</div>
+        </div>
         <div class="font-mono-num text-[10.5px] text-inkMuted mt-0.5 truncate">
-          ${[draft.year || '', formatRuntime(draft.runtime), (draft.genres || []).slice(0, 2).join(', ')].filter(Boolean).join(' · ') || 'Entrada manual'}
+          ${[draft.year || '', isTv && draft.seasonsCount ? `${draft.seasonsCount} temp.` : formatRuntime(draft.runtime), (draft.genres || []).slice(0, 2).join(', ')].filter(Boolean).join(' · ') || 'Entrada manual'}
         </div>
       </div>
+      <button type="button" data-log-action="toggle-media-type" class="btn-tap btn-secondary-pro px-2 py-1 rounded-lg text-[10px] font-bold shrink-0" title="Cambiar entre Película y Serie">
+        ${isTv ? '→ Peli' : '→ Serie'}
+      </button>
       <button type="button" data-log-action="clear-draft" class="btn-tap w-8 h-8 rounded-lg bg-white border flex items-center justify-center text-inkMuted shrink-0" title="Limpiar">
         <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
       </button>
@@ -213,22 +251,70 @@ function renderLogTab() {
     <div class="tmdb-dropdown anim-in">
       ${uiState.logTmdbLoading ? `<div class="p-3 text-center text-xs text-inkMuted">Buscando en TMDB...</div>` : ''}
       ${uiState.logTmdbError ? `<div class="p-3 text-xs text-crimson font-semibold">${esc(uiState.logTmdbError)}</div>` : ''}
-      ${uiState.logTmdbResults.map((item, idx) => `
-        <button type="button" data-log-action="pick-tmdb" data-idx="${idx}" class="tmdb-result-row btn-tap">
-          <div class="w-9 rounded-lg overflow-hidden shrink-0 border" style="aspect-ratio:2/3; background:#141215;">
-            ${item.posterUrl
-              ? `<img src="${esc(item.posterUrl)}" alt="" class="w-full h-full object-cover" />`
-              : renderMoviePosterFallbackHtml({ title: item.title }, true)}
-          </div>
-          <div class="min-w-0 flex-1">
-            <div class="font-display text-xs sm:text-sm font-extrabold text-ink truncate">${esc(item.title)}</div>
-            <div class="font-mono-num text-[10px] text-inkMuted truncate mt-0.5">
-              ${item.year || '—'}${item.genres && item.genres.length ? ` · ${item.genres.slice(0, 2).join(', ')}` : ''}
+      ${uiState.logTmdbResults.map((item, idx) => {
+        const itemIsTv = item.mediaType === 'tv';
+        return `
+          <button type="button" data-log-action="pick-tmdb" data-idx="${idx}" class="tmdb-result-row btn-tap">
+            <div class="w-9 rounded-lg overflow-hidden shrink-0 border" style="aspect-ratio:2/3; background:#141215;">
+              ${item.posterUrl
+                ? `<img src="${esc(item.posterUrl)}" alt="" class="w-full h-full object-cover" />`
+                : renderMoviePosterFallbackHtml({ title: item.title }, true)}
             </div>
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span class="media-type-pill ${itemIsTv ? 'is-tv' : 'is-movie'} shrink-0">${itemIsTv ? 'SERIE' : 'PELI'}</span>
+                <div class="font-display text-xs sm:text-sm font-extrabold text-ink truncate">${esc(item.title)}</div>
+              </div>
+              <div class="font-mono-num text-[10px] text-inkMuted truncate mt-0.5">
+                ${item.year || '—'}${item.genres && item.genres.length ? ` · ${item.genres.slice(0, 2).join(', ')}` : ''}
+              </div>
+            </div>
+            <span class="font-mono-num text-[10px] font-bold text-crimson shrink-0">Elegir →</span>
+          </button>
+        `;
+      }).join('')}
+    </div>
+  ` : '';
+
+  // Bloque de progreso ligero cuando es serie en estado "Viendo"
+  const tvProgressSectionHtml = (isTv && isWatching) ? `
+    <div class="pt-3 border-t space-y-2.5">
+      <div class="flex items-center justify-between">
+        <span class="font-mono-num text-[10px] font-bold uppercase tracking-wider text-inkMuted">Progreso actual</span>
+        <span class="font-mono-num text-xs font-extrabold text-crimson">T${draft.season || 1} · E${String(draft.episode || 1).padStart(2, '0')}</span>
+      </div>
+      <div class="grid grid-cols-2 gap-2.5">
+        <div class="p-2.5 rounded-xl bg-surfaceAlt border flex items-center justify-between gap-2">
+          <span class="text-xs font-bold text-inkMuted">Temp.</span>
+          <div class="score-stepper">
+            <button type="button" data-log-action="step-season" data-delta="-1" class="btn-tap score-step-btn">−</button>
+            <span class="font-mono-num text-sm font-extrabold text-ink text-center" style="min-width:26px;">${draft.season || 1}</span>
+            <button type="button" data-log-action="step-season" data-delta="1" class="btn-tap score-step-btn">+</button>
           </div>
-          <span class="font-mono-num text-[10px] font-bold text-crimson shrink-0">Elegir →</span>
-        </button>
-      `).join('')}
+        </div>
+        <div class="p-2.5 rounded-xl bg-surfaceAlt border flex items-center justify-between gap-2">
+          <span class="text-xs font-bold text-inkMuted">Episodio</span>
+          <div class="score-stepper">
+            <button type="button" data-log-action="step-episode" data-delta="-1" class="btn-tap score-step-btn">−</button>
+            <span class="font-mono-num text-sm font-extrabold text-ink text-center" style="min-width:26px;">${draft.episode || 1}</span>
+            <button type="button" data-log-action="step-episode" data-delta="1" class="btn-tap score-step-btn">+</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  ` : '';
+
+  // Toggle de prioridad (★ Próxima) cuando es Por ver
+  const prioritySectionHtml = isWatchlist ? `
+    <div class="pt-3 border-t flex items-center justify-between gap-2">
+      <div class="min-w-0">
+        <div class="text-xs font-extrabold text-ink">Prioridad en Por ver</div>
+        <div class="text-[10.5px] text-inkMuted">Destácala arriba y fíltrala en la Ruleta</div>
+      </div>
+      <button type="button" data-log-action="toggle-priority"
+        class="btn-tap chip-pill is-gold ${draft.priority ? 'is-active' : ''} shrink-0">
+        ${draft.priority ? '★ Próxima ON' : '☆ Marcar Próxima'}
+      </button>
     </div>
   ` : '';
 
@@ -241,7 +327,6 @@ function renderLogTab() {
     let showAvgNow = false;
 
     if (isEditingHiddenOther) {
-      // Editando una peli donde el otro ya votó: NO mostrar la nota del otro
       const myKey = hasPersonalProfile ? deviceUser : editingVs.missingVoter;
       const hiddenKey = editingVs.singleVoter;
       scoreBodyHtml = `
@@ -253,7 +338,6 @@ function renderLogTab() {
         </div>
       `;
     } else if (blindActive) {
-      // Voto oculto en un solo móvil (por turnos)
       const bothLocked = draft.blindSebasLocked && draft.blindRaquelLocked;
       if (draft.blindTurn === 'revealed') {
         showAvgNow = avg !== null;
@@ -313,7 +397,6 @@ function renderLogTab() {
         `;
       }
     } else if (hasPersonalProfile && !draft.rateBothHere) {
-      // Modo 2 móviles: muestra primero SOLO TU tarjeta; tu nota quedará oculta para el otro hasta que vote
       const myScore = deviceUser === 'sebas' ? draft.ratingSebas : draft.ratingRaquel;
       showAvgNow = myScore !== null && Boolean(draft.soloMode);
       scoreBodyHtml = `
@@ -336,7 +419,6 @@ function renderLogTab() {
         </div>
       `;
     } else {
-      // Modo ambos en el mismo móvil
       showAvgNow = avg !== null;
       scoreBodyHtml = `
         <div class="space-y-2.5">
@@ -442,8 +524,21 @@ function renderLogTab() {
         : (isWatched
           ? ((deviceUser === 'sebas' || deviceUser === 'raquel') && !draft.rateBothHere && !draft.blindMode && !draft.soloMode
             ? 'Guardar mi nota en secreto'
-            : 'Guardar película vista')
-          : 'Guardar en Por ver')));
+            : (isTv ? 'Guardar serie terminada' : 'Guardar película vista'))
+          : (isWatching ? 'Guardar en Viendo' : 'Guardar en Por ver'))));
+
+  const statusTabsHtml = isTv ? `
+    <div class="seg-rail grid-cols-3">
+      <button type="button" data-log-action="set-status" data-val="watched" class="seg-tab is-crimson btn-tap ${isWatched ? 'is-active' : ''}">● Terminada</button>
+      <button type="button" data-log-action="set-status" data-val="watching" class="seg-tab is-crimson btn-tap ${isWatching ? 'is-active' : ''}">▶ Viendo</button>
+      <button type="button" data-log-action="set-status" data-val="watchlist" class="seg-tab btn-tap ${isWatchlist ? 'is-active' : ''}">○ Por ver</button>
+    </div>
+  ` : `
+    <div class="seg-rail grid-cols-2">
+      <button type="button" data-log-action="set-status" data-val="watched" class="seg-tab is-crimson btn-tap ${isWatched ? 'is-active' : ''}">● Vista y puntuar</button>
+      <button type="button" data-log-action="set-status" data-val="watchlist" class="seg-tab btn-tap ${isWatchlist ? 'is-active' : ''}">○ Añadir a Por ver</button>
+    </div>
+  `;
 
   container.innerHTML = `
     ${renderDevicePickerBannerHtml()}
@@ -458,28 +553,19 @@ function renderLogTab() {
     <div class="card-pro overflow-hidden">
       <div style="height:3px; background:linear-gradient(90deg,#9F1239,#E11D48,#F59E0B);"></div>
       <div class="p-3.5 sm:p-4 space-y-3">
-        <div class="seg-rail grid-cols-2">
-          <button type="button" data-log-action="set-status" data-val="watched"
-            class="seg-tab is-crimson btn-tap ${isWatched ? 'is-active' : ''}">
-            <span>● Vista y puntuar</span>
-          </button>
-          <button type="button" data-log-action="set-status" data-val="watchlist"
-            class="seg-tab btn-tap ${!isWatched ? 'is-active' : ''}">
-            <span>○ Añadir a Por ver</span>
-          </button>
-        </div>
+        ${statusTabsHtml}
 
         <div class="space-y-2">
           <div class="relative">
             <svg class="w-4 h-4 text-inkMuted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
             <input id="log-title-input" type="text" maxlength="90" value="${esc(uiState.logSearchQuery || draft.title)}"
-              placeholder="${tmdbReady ? 'Buscar película en TMDB o escribir título...' : 'Escribe el título de la película...'}"
+              placeholder="${tmdbReady ? 'Buscar película o serie en TMDB...' : 'Escribe el título de la película o serie...'}"
               autocomplete="off"
               class="w-full h-11 input-pro rounded-xl pl-9 pr-3 text-sm font-bold" />
           </div>
           ${!tmdbReady ? `
             <div class="flex items-center justify-between gap-2 px-1 text-[11px] text-inkMuted">
-              <span>Conecta TMDB para traer pósteres, año y duración solos.</span>
+              <span>Conecta TMDB para traer pósteres, plataformas y tráilers.</span>
               <button type="button" data-action="open-sync" class="btn-tap font-extrabold text-crimson shrink-0">Configurar →</button>
             </div>
           ` : ''}
@@ -487,6 +573,8 @@ function renderLogTab() {
           ${mediaPreviewHtml}
         </div>
 
+        ${tvProgressSectionHtml}
+        ${prioritySectionHtml}
         ${scoringSectionHtml}
         ${telemetryHtml}
 
@@ -518,7 +606,7 @@ function bindLogViewListeners() {
           uiState.logTmdbLoading = true;
           uiState.logTmdbError = '';
           try {
-            const res = await searchTmdbMovies(val.trim());
+            const res = await searchTmdbMovies(val.trim(), uiState.logSearchMedia || 'multi');
             if (uiState.logSearchQuery === val) {
               uiState.logTmdbResults = res;
               uiState.logTmdbLoading = false;
@@ -543,8 +631,8 @@ function bindLogViewListeners() {
       const who = e.target.dataset.scoreSlider;
       const val = clampRating(e.target.value);
       const col = profiles[who]?.color || 'var(--accent)';
-      if (who === 'sebas') draft.ratingSebas = val;
-      else draft.ratingRaquel = val;
+      if (who === 'sebas') { draft.ratingSebas = val; draft.clearSebas = false; }
+      else { draft.ratingRaquel = val; draft.clearRaquel = false; }
       saveDraftLocal();
 
       const pct = Math.round(((val || 0) / 5) * 100);
@@ -589,7 +677,7 @@ async function saveDraftMovie() {
   if (syncState.isSaving) return;
   const cleanTitle = (draft.title || '').trim();
   if (!cleanTitle) {
-    showToast('Escribe o busca el título de una película', 'danger');
+    showToast('Escribe o busca un título primero', 'danger');
     return;
   }
 
@@ -599,6 +687,8 @@ async function saveDraftMovie() {
 
   const now = Date.now();
   const isWatched = draft.status === 'watched';
+  const isWatching = draft.status === 'watching';
+  const isTv = draft.mediaType === 'tv';
   const rS = isWatched ? clampRating(draft.ratingSebas) : null;
   const rR = isWatched ? clampRating(draft.ratingRaquel) : null;
   const avg = isWatched ? computeAverageRating(rS, rR) : null;
@@ -608,9 +698,35 @@ async function saveDraftMovie() {
   syncState.isSaving = true;
   renderLogTab();
 
+  const clearFields = [];
+  if (draft.clearSebas) clearFields.push('ratingSebas');
+  if (draft.clearRaquel) clearFields.push('ratingRaquel');
+  if (!draft.priority && prevMovie && prevMovie.priority) clearFields.push('priority');
+
+  const nextMeta = { ...(prevMovie ? (prevMovie.meta || {}) : {}) };
+  if (isTv) {
+    nextMeta.mediaType = 'tv';
+    nextMeta.season = Math.max(1, Number(draft.season || 1));
+    nextMeta.episode = Math.max(1, Number(draft.episode || 1));
+    if (draft.seasonsCount) nextMeta.seasonsCount = draft.seasonsCount;
+    if (draft.episodesCount) nextMeta.episodesCount = draft.episodesCount;
+  } else {
+    delete nextMeta.mediaType;
+  }
+  if (draft.priority && draft.status === 'watchlist') nextMeta.priority = true;
+  else delete nextMeta.priority;
+  if (draft.releaseDate) nextMeta.releaseDate = draft.releaseDate;
+  if (draft.trailerUrl) nextMeta.trailerUrl = draft.trailerUrl;
+  if (draft.tmdbVote !== null && draft.tmdbVote !== undefined) nextMeta.tmdbVote = draft.tmdbVote;
+  if (draft.collection && draft.collection.name) nextMeta.collection = draft.collection;
+  if (draft.director) nextMeta.director = draft.director;
+  if (draft.studio) nextMeta.studio = draft.studio;
+  if (Array.isArray(draft.cast) && draft.cast.length > 0) nextMeta.cast = draft.cast;
+
   const saved = await persistSingleMovieRecord({
     id: isEditing ? draft.editingId : makeMovieSlug(cleanTitle),
     title: cleanTitle,
+    mediaType: draft.mediaType,
     status: draft.status,
     dateWatched: isWatched ? (draft.dateWatched || todayISO()) : '',
     ratingSebas: rS,
@@ -620,15 +736,24 @@ async function saveDraftMovie() {
     proposedBy: draft.proposedBy,
     notes: draft.notes,
     soloMode: Boolean(draft.soloMode && !bothNow),
+    priority: Boolean(draft.priority && draft.status === 'watchlist'),
     tmdbId: draft.tmdbId,
     year: draft.year,
+    releaseDate: draft.releaseDate,
     runtime: draft.runtime,
     genres: draft.genres,
     posterUrl: draft.posterUrl,
     backdropUrl: draft.backdropUrl,
     overview: draft.overview,
+    meta: nextMeta,
     createdAtMs: isEditing ? (draft.editingCreatedAtMs || now) : now,
+  }, {
+    clearFields,
+    allowStatusDowngrade: Boolean(isEditing && !isWatched),
   });
+
+  const mergedReveal = Boolean(saved && saved._mergedWithRemote);
+  const finalRevealed = Boolean(revealedNow || mergedReveal);
 
   syncState.isSaving = false;
   draft = createEmptyDraft();
@@ -640,20 +765,22 @@ async function saveDraftMovie() {
   if (isWatched && isDoubleFive(saved)) {
     launchCelebrationSparkles();
     showToast(`★ ¡5.0 unánime en ${saved.title}!`, 'gold');
-  } else if (revealedNow) {
+  } else if (finalRevealed) {
     launchCelebrationSparkles();
-    showToast(`★ ¡Notas reveladas en ${saved.title}!`, 'gold');
+    showToast(`★ ¡Notas fusionadas y reveladas en ${saved.title}!`, 'gold');
   } else if (isWatched && getMovieVoteState(saved).waitingOnOther) {
     const otherName = profiles[getMovieVoteState(saved).missingVoter].name;
     showToast(`🔒 Nota guardada · oculta para ${otherName}`, 'success');
+  } else if (isWatching) {
+    showToast(`▶ «${saved.title}» en Viendo (${formatTvProgress(saved)})`, 'success');
   } else {
-    showToast(isEditing ? `«${saved.title}» actualizada` : (isWatched ? `«${saved.title}» guardada en Diario` : `«${saved.title}» añadida a Por ver`), 'success');
+    showToast(isEditing ? `«${saved.title}» actualizada` : (isWatched ? `«${saved.title}» guardada` : `«${saved.title}» añadida a Por ver`), 'success');
   }
 
   renderLogTab();
   updateHeaderSubtitle();
 
-  if (isWatched && (!isEditing || revealedNow)) {
-    setTimeout(() => openMovieDetailModal(saved.id, { justSaved: !revealedNow, justRevealed: revealedNow }), 120);
+  if (isWatched && (!isEditing || finalRevealed)) {
+    setTimeout(() => openMovieDetailModal(saved.id, { justSaved: !finalRevealed, justRevealed: finalRevealed }), 120);
   }
 }

@@ -12,6 +12,7 @@ function renderDiaryTab() {
   const q = normStr(uiState.diarySearch);
   const f = uiState.diaryFilter || 'all';
   const partialCount = watched.filter((m) => m.ratingSebas === null || m.ratingRaquel === null).length;
+  const rewatchCount = watched.filter((m) => getMovieViewCount(m) > 1).length;
 
   const filtered = watched.filter((m) => {
     const vs = getMovieVoteState(m);
@@ -25,6 +26,7 @@ function renderDiaryTab() {
       if (vs.isHiddenForMe || d === null || d < 0.7) return false;
     }
     if (f === 'partial' && (m.ratingSebas !== null && m.ratingRaquel !== null)) return false;
+    if (f === 'rewatch' && getMovieViewCount(m) <= 1) return false;
     if (q) {
       const blob = normStr(`${m.title} ${m.place} ${m.notes} ${(m.genres || []).join(' ')} ${m.year || ''}`);
       if (!blob.includes(q)) return false;
@@ -52,6 +54,7 @@ function renderDiaryTab() {
     { id: 'perfect', label: '★ 5.0 Doble' },
     { id: 'tie',     label: 'Acuerdos' },
     { id: 'clash',   label: 'Polémicas Δ' },
+    ...(rewatchCount > 0 ? [{ id: 'rewatch', label: `↻ Rewatches (${rewatchCount})` }] : []),
   ];
 
   const groupsHtml = monthGroups.length > 0 ? monthGroups.map((grp) => {
@@ -148,8 +151,8 @@ function renderDiaryMovieRowHtml(m) {
             <div class="flex items-start justify-between gap-2">
               <div class="min-w-0">
                 <div class="flex items-center gap-1.5 min-w-0">
-                  <h4 class="font-display text-sm font-extrabold text-ink truncate leading-tight">${esc(m.title)}</h4>
-                  ${m.pendingSync ? `<span class="font-mono-num text-[9px] font-bold px-1.5 py-0.5 rounded bg-surfaceAlt text-gold shrink-0">Pend.</span>` : ''}
+                  ${isTvItem(m) ? `<span class="media-type-pill is-tv shrink-0">SERIE</span>` : ''}<h4 class="font-display text-sm font-extrabold text-ink truncate leading-tight">${esc(m.title)}</h4>
+                  ${getMovieViewCount(m) > 1 ? `<span class="font-mono-num text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-surfaceAlt text-crimson shrink-0">↻×${getMovieViewCount(m)}</span>` : ''}${m.pendingSync ? `<span class="font-mono-num text-[9px] font-bold px-1.5 py-0.5 rounded bg-surfaceAlt text-gold shrink-0">Pend.</span>` : ''}
                 </div>
                 <div class="font-mono-num text-[10px] text-inkMuted mt-0.5 truncate">
                   ${esc(formatDisplayDate(m.dateWatched))}${m.place ? ` · ${esc(m.place)}` : ''}${m.runtime ? ` · ${formatRuntime(m.runtime)}` : ''}

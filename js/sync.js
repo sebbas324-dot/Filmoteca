@@ -58,7 +58,7 @@ function mapSheetRowsToMovies(rows) {
     return normalizeMovieRecord({
       id: String(r.id).trim(),
       title: String(r.titulo).trim(),
-      status: String(r.estado || '').toLowerCase().includes('vista') ? 'watched' : 'watchlist',
+      status: String(r.estado || '').toLowerCase().includes('vista') ? 'watched' : (String(r.estado || '').toLowerCase().includes('viendo') ? 'watching' : 'watchlist'),
       dateWatched: r.fechaVista,
       ratingSebas: r.notaSebas,
       ratingRaquel: r.notaRaquel,
@@ -165,7 +165,10 @@ async function syncFromSheets({ silent = false } = {}) {
     syncState.serverTmdbEnabled = Boolean(data.tmdbEnabled);
     const remoteMovies = mapSheetRowsToMovies(data.rows || []).filter((rm) => !pendingDeletes.includes(rm.id));
 
+    let newlyNeedsMyVote = 0;
+    let newlyRevealed = 0;
     if (remoteMovies.length > 0) {
+      const prevMap = new Map(movies.map((m) => [m.id, m]));
       const remoteMap = new Map(remoteMovies.map((m) => [m.id, m]));
       const merged = [...remoteMovies];
       // Nunca perder películas locales pendientes o de seed que aún no estén en Sheets
@@ -174,6 +177,16 @@ async function syncFromSheets({ silent = false } = {}) {
           merged.push(lm);
         }
       });
+
+      // Detectar novedades desde el otro móvil (nuevo voto oculto o peli recién revelada)
+      remoteMovies.forEach((rm) => {
+        const pm = prevMap.get(rm.id);
+        const nowVs = getMovieVoteState(rm);
+        const prevVs = pm ? getMovieVoteState(pm) : null;
+        if (nowVs.needsMyVote && (!prevVs || !prevVs.needsMyVote)) newlyNeedsMyVote++;
+        if (nowVs.bothVoted && prevVs && prevVs.waitingOnOther) newlyRevealed++;
+      });
+
       movies = merged;
       saveMoviesLocal();
     }
@@ -187,7 +200,12 @@ async function syncFromSheets({ silent = false } = {}) {
     updateHeaderSubtitle();
     renderActiveTab();
 
-    if (flushStats.uploaded > 0 || flushStats.deleted > 0) {
+    if (newlyRevealed > 0) {
+      launchCelebrationSparkles();
+      showToast(`★ ¡${newlyRevealed === 1 ? 'Una película acaba de revelarse' : `${newlyRevealed} películas reveladas`}!`, 'gold');
+    } else if (newlyNeedsMyVote > 0) {
+      showToast(`🔒 ${newlyNeedsMyVote === 1 ? 'Hay 1 película esperando tu nota' : `Hay ${newlyNeedsMyVote} películas esperando tu nota`}`, 'gold');
+    } else if (flushStats.uploaded > 0 || flushStats.deleted > 0) {
       showToast(`Sincronizado (${flushStats.uploaded} subidas · ${flushStats.deleted} borradas)`, 'success');
     } else if (!silent) {
       showToast('Sincronizado con Google Sheets', 'success');
@@ -246,14 +264,23 @@ function cleanTitleForTmdbSearch(title) {
   return overrides[key] || s;
 }
 
-async function openTmdbBatchEnrichModal() {
+function needsV14TmdbEnrich(m) {
+  if (!m.posterUrl || !m.tmdbId) return true;
+  const mt = m.meta || {};
+  return !mt.releaseDate && !mt.director && !mt.studio && !mt.trailerUrl && mt.tmdbVote === undefined;
+}
+
+async function openTmdbBatchEnrichModal({ includeMetadataUpgrade = false } = {}) {
   if (!isTmdbReady()) {
     showToast('Configura primero TMDB_API_KEY en Apps Script o pégala abajo', 'danger');
     return;
   }
-  const missing = movies.filter((m) => !m.posterUrl || !m.tmdbId);
+  const missing = includeMetadataUpgrade
+    ? movies.filter(needsV14TmdbEnrich)
+    : movies.filter((m) => !m.posterUrl || !m.tmdbId);
+
   if (missing.length === 0) {
-    showToast('Todas tus películas ya tienen portada y datos de TMDB', 'success');
+    showToast('Todas tus películas y series ya tienen los datos TMDB completos', 'success');
     return;
   }
 
@@ -264,18 +291,18 @@ async function openTmdbBatchEnrichModal() {
   const renderProgress = (currentTitle = '') => {
     const pct = Math.round((done / Math.max(1, missing.length)) * 100);
     openModal({
-      title: 'Completando portadas con TMDB',
-      subtitle: `${done} de ${missing.length} películas · ${updated} encontradas`,
+      title: includeMetadataUpgrade ? 'Actualizando metadatos TMDB v1.5' : 'Completando portadas con TMDB',
+      subtitle: `${done} de ${missing.length} títulos · ${updated} actualizados`,
       bodyHtml: `
         <div class="space-y-3">
           <div class="score-bar-track" style="height:10px;">
             <div class="score-bar-fill" style="width:${pct}%; background:linear-gradient(90deg,#E11D48,#F59E0B);"></div>
           </div>
           <div class="text-xs font-semibold text-inkMuted text-center truncate">
-            ${currentTitle ? `Buscando: <strong class="text-ink">${esc(currentTitle)}</strong>` : 'Preparando...'}
+            ${currentTitle ? `Consultando: <strong class="text-ink">${esc(currentTitle)}</strong>` : 'Preparando...'}
           </div>
           <p class="text-[11px] text-inkMuted text-center leading-relaxed">
-            Mantén la pantalla activa unos segundos. Cada portada se guarda al instante.
+            No toca tus notas ni fechas: solo añade fecha de estreno, tráiler, saga, director, estudio y nota global.
           </p>
         </div>
       `,
@@ -288,7 +315,6 @@ async function openTmdbBatchEnrichModal() {
 
   renderProgress(missing[0].title);
 
-  // Procesa en lotes de 3 en paralelo para acelerar x3 sin saturar Apps Script
   const CHUNK = 3;
   for (let i = 0; i < missing.length; i += CHUNK) {
     if (cancelled) break;
@@ -298,26 +324,32 @@ async function openTmdbBatchEnrichModal() {
     await Promise.all(slice.map(async (m) => {
       if (cancelled) return;
       try {
-        const q = cleanTitleForTmdbSearch(m.title);
-        const results = await searchTmdbMovies(q);
-        if (results && results.length > 0) {
-          const best = results[0];
-          let details = best;
+        let mType = isTvItem(m) ? 'tv' : 'movie';
+        let targetId = m.tmdbId;
+        let baseBest = null;
+
+        if (!targetId) {
+          const q = cleanTitleForTmdbSearch(m.title);
+          const results = await searchTmdbMovies(q, 'multi');
+          if (results && results.length > 0) {
+            baseBest = results[0];
+            targetId = baseBest.tmdbId;
+            mType = baseBest.mediaType === 'tv' ? 'tv' : 'movie';
+          }
+        }
+
+        if (targetId) {
+          let details = baseBest;
           try {
-            const full = await fetchTmdbMovieDetails(best.tmdbId);
+            const full = await fetchTmdbMovieDetails(targetId, mType, { force: true });
             if (full) details = full;
           } catch (e) {}
 
-          m.tmdbId = details.tmdbId || best.tmdbId;
-          m.year = details.year || best.year || m.year;
-          m.runtime = details.runtime || m.runtime;
-          m.genres = (details.genres && details.genres.length > 0) ? details.genres : (best.genres || m.genres);
-          m.posterUrl = details.posterUrl || best.posterUrl || m.posterUrl;
-          m.backdropUrl = details.backdropUrl || best.backdropUrl || m.backdropUrl;
-          m.overview = details.overview || best.overview || m.overview;
-          m.updatedAtMs = Date.now();
-          m.pendingSync = true;
-          updated++;
+          if (details) {
+            const enriched = mergeTmdbDetailsIntoMovie(m, details, { overwriteVisuals: false });
+            Object.assign(m, enriched, { updatedAtMs: Date.now(), pendingSync: true });
+            updated++;
+          }
         }
       } catch (err) {
         console.warn('TMDB enrich skip:', m.title, err);
@@ -334,7 +366,7 @@ async function openTmdbBatchEnrichModal() {
   renderSyncBadge();
   updateHeaderSubtitle();
   renderActiveTab();
-  showToast(`TMDB completado: ${updated} de ${done} películas actualizadas`, 'success');
+  showToast(`TMDB completado: ${updated} de ${done} títulos actualizados`, 'success');
 
   if (updated > 0 && syncState.connected && syncState.apiUrl) {
     await uploadAllLocalToSheets();
@@ -401,7 +433,7 @@ function exportMoviesCsv() {
   const lines = [headers.join(',')];
   movies.forEach((m) => {
     lines.push([
-      m.id, m.title, m.status === 'watched' ? 'Vista' : 'Por ver', m.dateWatched || '',
+      m.id, m.title, m.status === 'watched' ? 'Vista' : (m.status === 'watching' ? 'Viendo' : 'Por ver'), m.dateWatched || '',
       m.ratingSebas ?? '', m.ratingRaquel ?? '', m.ratingAvg ?? '',
       m.place || '', m.proposedBy || '', m.notes || '',
       m.tmdbId || '', m.year || '', m.runtime || '', (m.genres || []).join(', '),
@@ -423,6 +455,7 @@ function openSyncSettingsModal() {
   const currentTmdb = syncState.tmdbKey || getSavedTmdbKey();
   const pending = getPendingSyncCount();
   const missingCovers = movies.filter((m) => !m.posterUrl || !m.tmdbId).length;
+  const missingV14Meta = movies.filter(needsV14TmdbEnrich).length;
   const missingSeedCount = getMissingSeedMovies().length;
   const lastTxt = syncState.lastSyncedAt
     ? new Date(syncState.lastSyncedAt).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })
@@ -492,9 +525,13 @@ function openSyncSettingsModal() {
       <!-- Acciones de Migración y TMDB -->
       <div class="pt-3 border-t space-y-2">
         <div class="text-xs font-bold">Herramientas de migración y portadas</div>
-        <button type="button" id="btn-enrich-tmdb" ${!isTmdbReady() || missingCovers === 0 ? 'disabled' : ''}
+        <button type="button" id="btn-enrich-tmdb" ${!isTmdbReady() || missingV14Meta === 0 ? 'disabled' : ''}
           class="btn-tap btn-gold-pro w-full py-2.5 px-3 rounded-xl text-xs font-extrabold disabled:opacity-40">
-          ${missingCovers > 0 ? `Descargar portadas y duración con TMDB (${missingCovers} pelis)` : 'Todas las películas tienen portada TMDB ✓'}
+          ${missingCovers > 0
+            ? `Descargar portadas y metadatos TMDB (${missingV14Meta} títulos)`
+            : (missingV14Meta > 0
+              ? `Enriquecer fichas TMDB v1.5 (${missingV14Meta} · tráiler, estrenos, sagas)`
+              : 'Todas las fichas TMDB están al día ✓')}
         </button>
         ${currentUrl ? `
           <button type="button" id="btn-upload-all-sheets"
@@ -586,7 +623,7 @@ function openSyncSettingsModal() {
     });
     document.getElementById('btn-change-device-user')?.addEventListener('click', () => { pushCurrentModalToStack(() => openSyncSettingsModal()); openDeviceUserModal(); });
     document.getElementById('btn-flush-now')?.addEventListener('click', () => { closeModal(); syncFromSheets({ silent: false }); });
-    document.getElementById('btn-enrich-tmdb')?.addEventListener('click', () => openTmdbBatchEnrichModal());
+    document.getElementById('btn-enrich-tmdb')?.addEventListener('click', () => openTmdbBatchEnrichModal({ includeMetadataUpgrade: true }));
     document.getElementById('btn-upload-all-sheets')?.addEventListener('click', () => uploadAllLocalToSheets());
     document.getElementById('btn-export-csv')?.addEventListener('click', () => exportMoviesCsv());
     document.getElementById('btn-export-json')?.addEventListener('click', () => {
@@ -626,21 +663,22 @@ function openSyncSettingsModal() {
 
 function openPatchNotesModal() {
   openModal({
-    title: 'Filmoteca v1.2',
-    subtitle: 'Medias estrellas 0.5 + Voto Oculto entre vuestros móviles',
+    title: 'Filmoteca v1.5',
+    subtitle: 'Sagas, Estudios/Directores, Hot Takes, Rewatch y Wrapped anual',
     bodyHtml: `
       <div class="space-y-3 text-xs leading-relaxed">
         <div class="hero-cinema p-4">
           <div class="hero-top-rail"></div>
-          <div class="font-mono-num text-[10px] font-bold uppercase tracking-widest text-amber-300">Actualización v1.2</div>
-          <div class="font-display text-base font-extrabold text-white mt-1">Puntuar sin spoilers desde cada móvil</div>
-          <p class="text-[11px] text-white/75 mt-1">Pensada para usar a la vez en el móvil de Sebas y el de Raquel.</p>
+          <div class="font-mono-num text-[10px] font-bold uppercase tracking-widest text-amber-300">Edición completa v1.5</div>
+          <div class="font-display text-base font-extrabold text-white mt-1">Todo el roadmap cerrado en un despliegue</div>
+          <p class="text-[11px] text-white/75 mt-1">Incluye v1.3 (fusión entre móviles, auto-refresco, duelos 1 vs 1) + v1.4 (TMDB a fondo y series ligeras) + v1.5.</p>
         </div>
         <div class="card-pro p-3.5 space-y-2.5">
-          <div><strong>Medias estrellas (0.5 en 0.5):</strong> toca la mitad izquierda de una estrella para .5 o la derecha para .0, y afina a la décima con el slider o − / +.</div>
-          <div><strong>Voto oculto automático entre móviles:</strong> elige arriba quién usa este móvil. Cuando uno vota, su nota queda oculta (🔒) en el móvil del otro hasta que vote y se revelen las dos a la vez.</div>
-          <div><strong>Voto rápido y revelación en ficha:</strong> toca cualquier peli con candado, pon tu nota ahí mismo y descubre el resultado con la media y diferencia Δ.</div>
-          <div><strong>Escape en solitario:</strong> si solo la vio uno de los dos, puedes desbloquearla con "Solo la vi yo" para que no quede oculta.</div>
+          <div><strong>Sagas automáticas:</strong> agrupa vuestras franquicias desde TMDB (Toy Story, Shrek, Spider-Man, Vengadores...), muestra vuestra media por saga y las entregas faltantes con botón <code>+ Por ver</code>.</div>
+          <div><strong>Estudios, Directores y Reparto:</strong> descubre qué estudio (Pixar, Marvel, DreamWorks...), director y actor tiene mejor media en vuestra Filmoteca.</div>
+          <div><strong>Vosotros vs el Mundo (Hot Takes):</strong> compara vuestra nota con la media global de TMDB para sacar vuestras mayores apuestas y dónde fuisteis más exigentes.</div>
+          <div><strong>Rewatch (volver a ver):</strong> registra segundos visionados dentro de cada ficha guardando la fecha y nota anterior para ver si subió o bajó con el tiempo.</div>
+          <div><strong>Filtro por año + Wrapped PNG:</strong> filtra Stats por año (2026 / Histórico) y descarga vuestra tarjeta <strong>Wrapped Anual</strong> en 1080px HD.</div>
         </div>
       </div>
     `,
