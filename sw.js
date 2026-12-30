@@ -1,5 +1,5 @@
-// Filmoteca — Service Worker Offline v1.5
-const CACHE_NAME = 'filmoteca-static-v1-5';
+// Filmoteca — Service Worker Offline v1.6
+const CACHE_NAME = 'filmoteca-static-v1-6';
 const PRECACHE_URLS = [
   './',
   './index.html',
