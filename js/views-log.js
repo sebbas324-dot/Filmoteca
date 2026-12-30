@@ -278,16 +278,309 @@ function syncVoterCardDom(who) {
   }
 }
 
+function buildDiscoverBodyHtml() {
+  const mode = uiState.discoverTab || 'for_you';
+  const tmdbReady = isTmdbReady();
+
+  if (!tmdbReady) {
+    return `
+      <div class="p-4 rounded-2xl bg-surfaceAlt border text-center space-y-2">
+        <div class="font-display text-xs font-extrabold text-ink">Activa TMDB para recibir recomendaciones</div>
+        <p class="text-[11px] text-inkMuted">Conecta tu clave en la nube para descubrir películas según vuestros gustos, tendencias y cartelera en España.</p>
+        <button type="button" data-action="open-sync" class="btn-tap btn-gold-pro px-3.5 py-2 rounded-xl text-xs font-extrabold">Configurar TMDB →</button>
+      </div>
+    `;
+  }
+
+  if (uiState.discoverLoading) {
+    return `
+      <div class="snap-x-strip flex gap-2.5 overflow-x-auto no-scrollbar pb-1">
+        ${[0, 1, 2, 3].map(() => `
+          <div class="discover-poster-card shrink-0">
+            <div class="discover-poster-box discover-skeleton"></div>
+            <div class="discover-skel-line mt-2" style="width:82%;"></div>
+            <div class="discover-skel-line mt-1" style="width:52%;"></div>
+          </div>
+        `).join('')}
+      </div>
+    `;
+  }
+
+  if (uiState.discoverError) {
+    return `
+      <div class="p-4 rounded-2xl bg-surfaceAlt border text-center space-y-2">
+        <div class="text-xs font-bold text-crimson">${esc(uiState.discoverError)}</div>
+        <button type="button" data-action="discover-refresh" class="btn-tap btn-secondary-pro px-3 py-1.5 rounded-xl text-xs font-bold">Reintentar</button>
+      </div>
+    `;
+  }
+
+  if (uiState.discoverNeedsUpgrade && mode !== 'for_you') {
+    return `
+      <div class="p-4 rounded-2xl bg-surfaceAlt border text-center space-y-1.5">
+        <div class="font-display text-xs font-extrabold text-ink">Actualiza Google Apps Script a v2.0</div>
+        <p class="text-[11px] text-inkMuted leading-relaxed">
+          Pega el <code>google-apps-script.gs</code> v2.0 y crea una <strong>Nueva versión</strong> en Implementar para desbloquear <strong>Tendencias</strong> y <strong>En cines (España)</strong>.
+        </p>
+      </div>
+    `;
+  }
+
+  const items = Array.isArray(uiState.discoverItems) ? uiState.discoverItems : [];
+  if (items.length === 0) {
+    return `
+      <div class="p-4 rounded-2xl bg-surfaceAlt border text-center space-y-2">
+        <div class="font-display text-xs font-extrabold text-ink">Sin sugerencias nuevas en esta página</div>
+        <button type="button" data-action="discover-refresh" class="btn-tap btn-secondary-pro px-3 py-1.5 rounded-xl text-xs font-bold">Buscar otras →</button>
+      </div>
+    `;
+  }
+
+  return `
+    <div class="space-y-2">
+      ${uiState.discoverContext ? `
+        <div class="font-mono-num text-[10px] text-inkMuted truncate px-0.5">${esc(uiState.discoverContext)}</div>
+      ` : ''}
+      <div class="snap-x-strip flex gap-2.5 overflow-x-auto no-scrollbar pb-1">
+        ${items.map((item, idx) => {
+          const already = isMovieAlreadyInFilmoteca(item);
+          const score5 = item.tmdbVote ? (Number(item.tmdbVote) / 2).toFixed(1) : '';
+          const firstGenre = (item.genres && item.genres[0]) || '';
+          const gc = firstGenre ? getGenreColor(firstGenre) : null;
+          return `
+            <div class="discover-poster-card snap-start shrink-0">
+              <div class="discover-poster-box">
+                <button type="button" data-action="discover-open-preview" data-idx="${idx}"
+                  class="btn-tap w-full h-full block text-left" aria-label="Ver ficha de ${esc(item.title)}">
+                  ${item.posterUrl
+                    ? `<img src="${esc(item.posterUrl)}" alt="${esc(item.title)}" loading="lazy" class="w-full h-full object-cover" />`
+                    : renderMoviePosterFallbackHtml({ title: item.title }, true)}
+                  <div class="discover-poster-grad"></div>
+                </button>
+                ${score5 ? `
+                  <span class="discover-score-pill pointer-events-none">
+                    ${starSvg('w-2.5 h-2.5 text-amber-300')}
+                    <span>${score5}</span>
+                  </span>
+                ` : ''}
+                <button type="button" data-action="discover-quick-add" data-idx="${idx}" ${already ? 'disabled' : ''}
+                  class="discover-add-btn ${already ? 'is-added' : ''} btn-tap"
+                  title="${already ? 'Ya en tu Filmoteca' : 'Añadir a Por ver'}"
+                  aria-label="${already ? 'Ya en tu Filmoteca' : 'Añadir a Por ver'}">
+                  ${already ? UI_ICONS.check : UI_ICONS.plus}
+                </button>
+              </div>
+              <button type="button" data-action="discover-open-preview" data-idx="${idx}" class="btn-tap w-full text-left mt-1.5 px-0.5 space-y-0.5">
+                <div class="font-display text-[11px] font-extrabold text-ink line-clamp-2 leading-tight">${esc(item.title)}</div>
+                <div class="flex items-center gap-1 font-mono-num text-[9.5px] text-inkMuted truncate">
+                  ${gc ? `<span class="w-1.5 h-1.5 rounded-full shrink-0" style="background:${gc.hex};"></span>` : ''}
+                  <span>${item.year || '—'}</span>
+                  ${firstGenre ? `<span class="truncate">· ${esc(firstGenre)}</span>` : ''}
+                </div>
+              </button>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    </div>
+  `;
+}
+
+function updateDiscoverSlotOnly() {
+  const slot = document.getElementById('log-discover-body');
+  if (!slot) return;
+  slot.innerHTML = buildDiscoverBodyHtml();
+
+  const activeTab = uiState.discoverTab || 'for_you';
+  document.querySelectorAll('#log-discover-section [data-discover-tab]').forEach((b) => {
+    b.classList.toggle('is-active', b.dataset.discoverTab === activeTab);
+  });
+  const refBtn = document.getElementById('discover-refresh-btn');
+  if (refBtn) {
+    refBtn.querySelector('svg')?.classList.toggle('spin-fast', Boolean(uiState.discoverLoading));
+  }
+}
+
+async function loadDiscoverShelf({ mode = uiState.discoverTab || 'for_you', force = false, advance = false } = {}) {
+  if (!isTmdbReady()) {
+    uiState.discoverLoading = false;
+    updateDiscoverSlotOnly();
+    return;
+  }
+
+  uiState.discoverTab = mode;
+  if (advance) {
+    if (mode === 'for_you') {
+      uiState.discoverSeedOffset = (uiState.discoverSeedOffset || 0) + 1;
+      uiState.discoverPage.for_you = ((uiState.discoverPage.for_you || 1) % 4) + 1;
+    } else {
+      uiState.discoverPage[mode] = ((uiState.discoverPage[mode] || 1) % 4) + 1;
+    }
+  }
+
+  const page = (uiState.discoverPage && uiState.discoverPage[mode]) || 1;
+  const seedOffset = uiState.discoverSeedOffset || 0;
+
+  uiState.discoverLoading = true;
+  uiState.discoverError = '';
+  updateDiscoverSlotOnly();
+
+  try {
+    const res = await fetchTmdbDiscover(mode, { page, seedOffset, force });
+    if (uiState.discoverTab !== mode) return;
+    uiState.discoverItems = res.items || [];
+    uiState.discoverContext = res.context || '';
+    uiState.discoverNeedsUpgrade = Boolean(res.needsUpgrade);
+    uiState.discoverLoading = false;
+    updateDiscoverSlotOnly();
+  } catch (err) {
+    if (uiState.discoverTab !== mode) return;
+    uiState.discoverLoading = false;
+    uiState.discoverError = err.message || 'No se pudieron cargar recomendaciones';
+    updateDiscoverSlotOnly();
+  }
+}
+
+function ensureDiscoverLoaded() {
+  if (!isTmdbReady()) return;
+  if (uiState.discoverLoading) return;
+  if (uiState.discoverItems && uiState.discoverItems.length > 0 && !uiState.discoverError) return;
+  loadDiscoverShelf({ mode: uiState.discoverTab || 'for_you', force: false });
+}
+
+function openDiscoverMovieModal(idx) {
+  const item = (uiState.discoverItems || [])[Number(idx)];
+  if (!item) return;
+
+  let liveDetails = null;
+  let already = isMovieAlreadyInFilmoteca(item);
+
+  const renderModal = () => {
+    already = isMovieAlreadyInFilmoteca(item);
+    const heroImg = liveDetails?.backdropUrl || item.backdropUrl || liveDetails?.posterUrl || item.posterUrl;
+    const score5 = (liveDetails?.tmdbVote ?? item.tmdbVote)
+      ? (Number(liveDetails?.tmdbVote ?? item.tmdbVote) / 2).toFixed(1)
+      : '';
+    const genres = (liveDetails?.genres?.length ? liveDetails.genres : item.genres) || [];
+    const runtime = liveDetails?.runtime || null;
+    const overview = liveDetails?.overview || item.overview || '';
+    const trailerUrl = liveDetails?.trailerUrl || '';
+    const providers = liveDetails?.providersES || null;
+    const hasFlat = providers && Array.isArray(providers.flatrate) && providers.flatrate.length > 0;
+    const hasRentBuy = providers && ((providers.rent?.length || 0) > 0 || (providers.buy?.length || 0) > 0);
+    const rentBuyMerged = [];
+    const seenRb = new Set();
+    if (providers) {
+      [...(providers.rent || []), ...(providers.buy || [])].forEach((p) => {
+        if (!p || seenRb.has(p.name)) return;
+        seenRb.add(p.name);
+        rentBuyMerged.push(p);
+      });
+    }
+    const renderPills = (arr) => arr.slice(0, 6).map((p) => `
+      <span class="provider-pill" title="${esc(p.name)}">
+        ${p.logoUrl ? `<img src="${esc(p.logoUrl)}" alt="${esc(p.name)}" class="w-5 h-5 rounded-md object-cover shrink-0" />` : ''}
+        <span class="truncate" style="max-width:96px;">${esc(p.name)}</span>
+      </span>
+    `).join('');
+
+    openModal({
+      title: item.title,
+      subtitle: 'Descubrir · TMDB',
+      bodyHtml: `
+        <div class="space-y-3.5">
+          <div class="rounded-2xl overflow-hidden border relative" style="aspect-ratio:16/9; background:#141215;">
+            ${heroImg ? `<img src="${esc(heroImg)}" alt="${esc(item.title)}" class="w-full h-full object-cover" />` : renderMoviePosterFallbackHtml({ title: item.title }, false)}
+            <div class="movie-backdrop-grad"></div>
+            <div class="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between gap-2">
+              <span class="status-pill is-watchlist on-photo">${already ? '✓ En Filmoteca' : 'Descubrir'}</span>
+              ${score5 ? `<span class="score-badge on-photo">${starSvg('star-ico')} ${score5}</span>` : ''}
+            </div>
+            <div class="absolute bottom-2.5 left-3 right-3">
+              <h4 class="font-display text-lg font-extrabold text-white leading-tight truncate">${esc(item.title)}</h4>
+              <div class="font-mono-num text-[10.5px] text-white/80 mt-0.5">
+                ${[item.year || '', formatRuntime(runtime), liveDetails?.director ? `Dir. ${liveDetails.director}` : ''].filter(Boolean).join(' · ') || 'Película'}
+              </div>
+            </div>
+          </div>
+
+          ${genres.length > 0 ? `
+            <div class="flex flex-wrap gap-1.5">
+              ${genres.map((g) => {
+                const gc = getGenreColor(g);
+                return `<span class="chip-pill" style="height:25px; font-size:10.5px; background:rgba(${gc.rgb}, 0.10); border-color:rgba(${gc.rgb}, 0.26); color:var(--ink);"><span class="w-1.5 h-1.5 rounded-full shrink-0" style="background:${gc.hex};"></span><span>${esc(g)}</span></span>`;
+              }).join('')}
+            </div>
+          ` : ''}
+
+          ${overview ? `<p class="text-xs text-inkMuted leading-relaxed">${esc(overview)}</p>` : ''}
+
+          ${liveDetails ? `
+            <div class="space-y-2.5">
+              ${trailerUrl ? `
+                <a href="${esc(trailerUrl)}" target="_blank" rel="noopener noreferrer"
+                  class="btn-tap btn-secondary-pro w-full py-2.5 px-3.5 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5">
+                  ${UI_ICONS.play}
+                  <span>Ver tráiler oficial (YouTube)</span>
+                </a>
+              ` : ''}
+              <div class="card-pro p-3 space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-mono-num text-[10px] font-bold uppercase tracking-wider text-inkMuted">Dónde ver en España</span>
+                  ${providers?.link ? `<a href="${esc(providers.link)}" target="_blank" rel="noopener noreferrer" class="font-mono-num text-[10px] font-bold text-crimson">JustWatch →</a>` : ''}
+                </div>
+                ${hasFlat ? `<div class="flex flex-wrap gap-1.5">${renderPills(providers.flatrate)}</div>` : ''}
+                ${(!hasFlat && hasRentBuy) ? `<div class="flex flex-wrap gap-1.5">${renderPills(rentBuyMerged.slice(0, 5))}</div>` : ''}
+                ${(!hasFlat && !hasRentBuy) ? `<div class="text-[11px] text-inkMuted">No disponible en streaming en España ahora mismo.</div>` : ''}
+              </div>
+            </div>
+          ` : `<div class="p-3 rounded-xl bg-surfaceAlt border text-center font-mono-num text-[10.5px] text-inkMuted">Cargando plataformas en España y tráiler...</div>`}
+        </div>
+      `,
+      actions: [
+        {
+          label: already ? '✓ En Por ver' : '+ Añadir a Por ver',
+          className: `btn-tap ${already ? 'btn-secondary-pro opacity-60' : 'btn-gold-pro'} px-4 py-2.5 rounded-xl text-xs font-extrabold`,
+          keepOpen: true,
+          onClick: async () => {
+            if (already) return;
+            await quickAddRecommendationToWatchlist(liveDetails || item);
+            updateDiscoverSlotOnly();
+            renderModal();
+          },
+        },
+        {
+          label: 'Ya la vimos → Puntuar',
+          className: 'btn-tap btn-primary-pro px-4 py-2.5 rounded-xl text-xs font-extrabold',
+          onClick: () => {
+            draft.status = 'watched';
+            applyTmdbPickToDraft(liveDetails || item);
+            const sc = document.getElementById('main-scroll');
+            if (sc) sc.scrollTo({ top: 0, behavior: 'smooth' });
+          },
+        },
+      ],
+    });
+  };
+
+  renderModal();
+  if (item.tmdbId && isTmdbReady()) {
+    fetchTmdbMovieDetails(item.tmdbId, 'movie')
+      .then((det) => {
+        if (!det) return;
+        liveDetails = det;
+        const bd = document.getElementById('modal-backdrop');
+        if (bd && !bd.classList.contains('hidden')) renderModal();
+      })
+      .catch(() => {});
+  }
+}
+
 function renderLogQuickShelvesHtml() {
   if (draft.editingId || (draft.title || '').trim()) return '';
 
   const pendingMyVotes = movies.filter((m) => getMovieVoteState(m).needsMyVote);
-  const quickWatchlist = movies
-    .filter((m) => m.status === 'watchlist' && !isUpcomingRelease(m))
-    .sort((a, b) => (Number(Boolean(b.priority)) - Number(Boolean(a.priority))) || movieSortDateKey(b).localeCompare(movieSortDateKey(a)))
-    .slice(0, 10);
-
-  if (pendingMyVotes.length === 0 && quickWatchlist.length === 0) return '';
+  const dTab = uiState.discoverTab || 'for_you';
 
   return `
     <div class="space-y-4 pt-1">
@@ -315,26 +608,37 @@ function renderLogQuickShelvesHtml() {
         </section>
       ` : ''}
 
-      ${quickWatchlist.length > 0 ? `
-        <section class="space-y-2">
-          <div class="flex items-center justify-between gap-2 px-1">
-            <div class="font-display text-xs font-extrabold uppercase tracking-wider text-inkMuted">¿Acabáis de ver una de Por ver?</div>
-            <span class="font-mono-num text-[10px] text-inkMuted">1 toque</span>
+      <!-- Descubrir: Para vosotros · Tendencias · En cines -->
+      <section id="log-discover-section" class="card-pro p-3.5 sm:p-4 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <h3 class="font-display text-sm font-extrabold text-ink leading-tight">Descubrir cine</h3>
+            <p class="text-[11px] text-inkMuted truncate">Recomendaciones a medida, tendencias y cartelera</p>
           </div>
-          <div class="snap-x-strip flex gap-2.5 overflow-x-auto no-scrollbar pb-1">
-            ${quickWatchlist.map((m) => `
-              <button type="button" data-action="mark-watched" data-id="${esc(m.id)}"
-                class="quick-log-poster btn-tap snap-start shrink-0 text-left">
-                <div class="quick-log-box">
-                  ${m.posterUrl ? `<img src="${esc(m.posterUrl)}" alt="${esc(m.title)}" loading="lazy" class="w-full h-full object-cover" />` : renderMoviePosterFallbackHtml(m, true)}
-                  ${m.priority ? `<span class="quick-log-badge is-gold">${starSvg('w-2.5 h-2.5')}</span>` : ''}
-                </div>
-                <div class="font-display text-[10.5px] font-extrabold text-ink line-clamp-2 leading-tight mt-1.5 px-0.5">${esc(m.title)}</div>
-              </button>
-            `).join('')}
-          </div>
-        </section>
-      ` : ''}
+          <button id="discover-refresh-btn" type="button" data-action="discover-refresh"
+            class="btn-tap btn-secondary-pro w-8 h-8 rounded-xl inline-flex items-center justify-center text-ink shrink-0"
+            title="Traer otras sugerencias" aria-label="Traer otras sugerencias">
+            ${UI_ICONS.refresh}
+          </button>
+        </div>
+
+        <div class="seg-rail grid-cols-3">
+          <button type="button" data-discover-tab="for_you" class="seg-tab is-crimson btn-tap ${dTab === 'for_you' ? 'is-active' : ''}" style="height:30px; font-size:11px;">
+            ${UI_ICONS.sparkles}
+            <span>Para vosotros</span>
+          </button>
+          <button type="button" data-discover-tab="trending" class="seg-tab is-crimson btn-tap ${dTab === 'trending' ? 'is-active' : ''}" style="height:30px; font-size:11px;">
+            ${UI_ICONS.flame}
+            <span>Tendencias</span>
+          </button>
+          <button type="button" data-discover-tab="now_playing" class="seg-tab is-crimson btn-tap ${dTab === 'now_playing' ? 'is-active' : ''}" style="height:30px; font-size:11px;">
+            ${UI_ICONS.ticket}
+            <span>En cines</span>
+          </button>
+        </div>
+
+        <div id="log-discover-body">${buildDiscoverBodyHtml()}</div>
+      </section>
     </div>
   `;
 }
@@ -357,9 +661,10 @@ function renderLogTab() {
   const editingVs = editingMovie ? getMovieVoteState(editingMovie) : null;
   const isEditingHiddenOther = Boolean(editingVs && editingVs.isHiddenForMe);
 
-  const stageBgImg = draft.title ? (draft.backdropUrl || draft.posterUrl) : '';
+  const showRichPreview = Boolean(draft.tmdbId || draft.editingId || draft.posterUrl);
+  const stageBgImg = showRichPreview ? (draft.backdropUrl || draft.posterUrl) : '';
 
-  const mediaPreviewHtml = draft.title ? `
+  const mediaPreviewHtml = showRichPreview ? `
     <div class="flex items-center gap-3 pt-1">
       <div class="w-12 rounded-xl overflow-hidden shrink-0 border border-white/20 shadow-elevated" style="aspect-ratio:2/3; background:#141215;">
         ${draft.posterUrl
@@ -761,6 +1066,7 @@ function renderLogTab() {
   `;
 
   bindLogViewListeners();
+  if (!draft.editingId && !(draft.title || '').trim()) ensureDiscoverLoaded();
 }
 
 function bindLogViewListeners() {

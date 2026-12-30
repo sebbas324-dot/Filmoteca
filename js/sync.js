@@ -663,20 +663,20 @@ function openSyncSettingsModal() {
 
 function openPatchNotesModal() {
   openModal({
-    title: 'Filmoteca v1.9',
-    subtitle: 'Estudio Cine · Nueva Consola de Nota, Estrella Redondeada y Paleta por Género',
+    title: 'Filmoteca v2.0',
+    subtitle: 'Descubrir Cine (Para vosotros · Tendencias · En cines) + Estrella exacta',
     bodyHtml: `
       <div class="space-y-3 text-xs leading-relaxed">
         <div class="hero-cinema p-4">
           <div class="hero-top-rail"></div>
-          <div class="font-mono-num text-[10px] font-bold uppercase tracking-widest text-amber-300">Edición Estudio v1.9</div>
-          <div class="font-display text-base font-extrabold text-white mt-1">Puntuar como nunca y estética unificada al píxel</div>
-          <p class="text-[11px] text-white/75 mt-1">Sin cambios en Google Apps Script: actualiza solo GitHub y recarga.</p>
+          <div class="font-mono-num text-[10px] font-bold uppercase tracking-widest text-amber-300">Lanzamiento v2.0</div>
+          <div class="font-display text-base font-extrabold text-white mt-1">Tu Radar de Cine personalizado en Registrar</div>
+          <p class="text-[11px] text-white/75 mt-1">Estrella unificada al píxel, cero recortes y recomendaciones vivas de TMDB.</p>
         </div>
         <div class="card-pro p-3.5 space-y-2.5">
-          <div><strong>Estrella redondeada unificada:</strong> desaparece la estrella fina/puntiaguda de toda la app; cada insignia, género, ficha, selector de 0.5 y Wrapped PNG comparte ahora la misma estrella redondeada y suave del 5.0.</div>
-          <div><strong>Registrar completamente rediseñado:</strong> escenario superior oscuro que se transforma con el fotograma de la película, consola de puntuación escultórica con veredicto en vivo, rail de precisión graduado 0–5 y estantería inferior de acceso rápido para puntuar de Por ver en 1 toque.</div>
-          <div><strong>Color editorial por género:</strong> paleta joya apagada y coherente para cada género en Stats, Cartelera y fichas, haciendo la lectura mucho más intuitiva sin romper la estética elegante.</div>
+          <div><strong>Descubrir cine en Registrar:</strong> tres pestañas en vivo —<strong>Para vosotros</strong> (según vuestras 5.0 y géneros favoritos, filtrando lo que ya habéis visto), <strong>Tendencias</strong> de la semana y <strong>En cines (España)</strong>— con botón <code>+</code> a Por ver en 1 toque y vista previa completa con plataformas y tráiler.</div>
+          <div><strong>Estrella exacta del 5.0 en toda la app:</strong> ajustada la proporción geométrica clásica para que todas las estrellas de la app y del Wrapped PNG coincidan exactamente con la del badge 5.0.</div>
+          <div><strong>Registrar sin recortes ni saltos:</strong> <code>Propuesta</code> se muestra completo en la barra inferior y al escribir en el buscador ya no salta una tarjeta vacía mientras busca en TMDB.</div>
         </div>
       </div>
     `,

@@ -1,7 +1,7 @@
 // =========================================================================
 // FILMOTECA v1.2 — MÓDULO CORE (ESTADO, PERFIL POR MÓVIL, VOTO OCULTO, MEDIAS ESTRELLAS)
 // =========================================================================
-const APP_VERSION = 'v1.9';
+const APP_VERSION = 'v2.0';
 const GOOGLE_SHEETS_API_URL = 'PEGA_AQUI_TU_URL_EXEC';
 
 const KEYS = {
@@ -23,8 +23,8 @@ const DEFAULT_PROFILES = {
 };
 
 
-const STAR_PATH_FULL = 'M 11.38 3.91 Q 12.00 2.60 12.62 3.91 L 14.30 7.42 Q 14.79 8.46 15.93 8.61 L 19.79 9.11 Q 21.23 9.30 20.17 10.30 L 17.35 12.98 Q 16.52 13.77 16.73 14.90 L 17.44 18.72 Q 17.70 20.15 16.43 19.46 L 13.01 17.60 Q 12.00 17.05 10.99 17.60 L 7.57 19.46 Q 6.30 20.15 6.56 18.72 L 7.27 14.90 Q 7.48 13.77 6.65 12.98 L 3.83 10.30 Q 2.77 9.30 4.21 9.11 L 8.07 8.61 Q 9.21 8.46 9.70 7.42 Z';
-const STAR_PATH_HALF = 'M 12.00 3.26 L 12.00 17.33 Q 11.50 17.33 10.99 17.60 L 7.57 19.46 Q 6.30 20.15 6.56 18.72 L 7.27 14.90 Q 7.48 13.77 6.65 12.98 L 3.83 10.30 Q 2.77 9.30 4.21 9.11 L 8.07 8.61 Q 9.21 8.46 9.70 7.42 L 11.38 3.91 Q 11.69 3.26 12.00 3.26 Z';
+const STAR_PATH_FULL = 'M 11.83 2.62 Q 12.00 2.10 12.17 2.62 L 14.29 9.06 Q 14.36 9.30 14.61 9.30 L 21.39 9.32 Q 21.94 9.32 21.49 9.65 L 16.03 13.65 Q 15.83 13.79 15.90 14.03 L 17.97 20.48 Q 18.14 21.00 17.70 20.68 L 12.20 16.72 Q 12.00 16.57 11.80 16.72 L 6.30 20.68 Q 5.86 21.00 6.03 20.48 L 8.10 14.03 Q 8.17 13.79 7.97 13.65 L 2.51 9.65 Q 2.06 9.32 2.61 9.32 L 9.39 9.30 Q 9.64 9.30 9.71 9.06 Z';
+const STAR_PATH_HALF = 'M 12.00 2.36 L 12.00 16.65 Q 11.90 16.65 11.80 16.72 L 6.30 20.68 Q 5.86 21.00 6.03 20.48 L 8.10 14.03 Q 8.17 13.79 7.97 13.65 L 2.51 9.65 Q 2.06 9.32 2.61 9.32 L 9.39 9.30 Q 9.64 9.30 9.71 9.06 L 11.83 2.62 Q 11.91 2.36 12.00 2.36 Z';
 
 function starSvg(cls = 'star-ico') {
   return `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${STAR_PATH_FULL}" fill="currentColor"/></svg>`;
@@ -50,6 +50,12 @@ const UI_ICONS = {
   note: '<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5.5A2.5 2.5 0 0 1 7.5 3h9A2.5 2.5 0 0 1 19 5.5v13a2.5 2.5 0 0 1-2.5 2.5h-9A2.5 2.5 0 0 1 5 18.5v-13Z"/><path d="M8.5 8.5h7M8.5 12.5h7M8.5 16.5h4"/></svg>',
   play: '<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="currentColor"><path d="M7.5 5.2c0-1.1 1.2-1.8 2.2-1.2l9.7 6.3c.9.6.9 1.9 0 2.5l-9.7 6.3c-1 .6-2.2-.1-2.2-1.2V5.2Z"/></svg>',
   x: '<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>',
+  sparkles: '<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 1.7 4.8L18.5 9.5l-4.8 1.7L12 16l-1.7-4.8L5.5 9.5l4.8-1.7L12 3Z"/><path d="M19 15.5 19.8 18l2.2.8-2.2.8-.8 2.4-.8-2.4-2.2-.8 2.2-.8.8-2.5Z"/></svg>',
+  flame: '<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.8c.5 3.6-2.4 5.2-2.4 8.2 0 1.6 1 2.7 2.4 2.7s2.4-1.1 2.4-2.7c0-.7-.2-1.4-.5-2 2.7 1.4 4.6 4.1 4.6 7a6.5 6.5 0 1 1-13 0c0-3.8 2.4-6.9 6.5-13.2Z"/></svg>',
+  ticket: '<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5A2.5 2.5 0 0 1 5.5 6h13A2.5 2.5 0 0 1 21 8.5v1.3a2.2 2.2 0 0 0 0 4.4v1.3a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 15.5v-1.3a2.2 2.2 0 0 0 0-4.4V8.5Z"/><path d="M9.5 6v12" stroke-dasharray="2 2.5"/></svg>',
+  refresh: '<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>',
+  plus: '<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+  check: '<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>',
 };
 
 // Paleta editorial curada (tonos joya apagados, elegantes y legibles en claro y oscuro)
@@ -175,6 +181,14 @@ let uiState = {
   statsYear: 'all', // 'all' | '2026' | ...
   statsPeopleTab: 'studios', // 'studios' | 'directors' | 'cast'
   statsHotTakeTab: 'loved', // 'loved' | 'harsher'
+  discoverTab: 'for_you', // 'for_you' | 'trending' | 'now_playing'
+  discoverPage: { for_you: 1, trending: 1, now_playing: 1 },
+  discoverSeedOffset: 0,
+  discoverLoading: false,
+  discoverItems: [],
+  discoverContext: '',
+  discoverError: '',
+  discoverNeedsUpgrade: false,
   statsMonthScope: '6m',
   statsSelectedMonth: '',
   statsTopScope: 'pair',
@@ -1121,6 +1135,7 @@ function restoreMissingSeedMovies() {
 const _tmdbDetailsCache = new Map();
 const _tmdbImagesCache = new Map();
 const _tmdbCollectionCache = new Map();
+const _tmdbDiscoverCache = new Map();
 
 function getSavedTmdbKey() {
   try { return (localStorage.getItem(KEYS.TMDB_KEY) || '').trim(); } catch (e) { return ''; }
@@ -1366,6 +1381,167 @@ async function fetchTmdbCollection(collectionId) {
   };
   _tmdbCollectionCache.set(id, out);
   return out;
+}
+
+
+function getCoupleTasteProfile(seedOffset = 0) {
+  const watchedMovies = movies.filter((m) => m.status === 'watched' && !isTvItem(m));
+  const genreScore = new Map();
+
+  // Mapeo inverso nombre normalizado -> TMDB genre ID
+  const nameToId = {};
+  Object.entries(TMDB_GENRE_MAP).forEach(([id, name]) => {
+    nameToId[normStr(name)] = Number(id);
+  });
+
+  watchedMovies.forEach((m) => {
+    const vs = getMovieVoteState(m);
+    const rating = (!vs.isHiddenForMe && m.ratingAvg !== null) ? m.ratingAvg : 3.5;
+    // Ponderar mucho más los géneros de películas que os encantaron (4.2+)
+    const weight = rating >= 4.7 ? 3.2 : (rating >= 4.2 ? 2.0 : (rating >= 3.5 ? 1.0 : 0.3));
+    (m.genres || []).forEach((g) => {
+      const gid = nameToId[normStr(g)];
+      if (!gid) return;
+      if (!genreScore.has(gid)) genreScore.set(gid, { id: gid, name: g, score: 0 });
+      genreScore.get(gid).score += weight;
+    });
+  });
+
+  const rankedGenres = [...genreScore.values()].sort((a, b) => b.score - a.score);
+  const topGenres = rankedGenres.slice(0, 3);
+
+  // Semillas favoritas (películas con 4.5+ y tmdbId válido)
+  const favSeeds = watchedMovies
+    .filter((m) => m.tmdbId && !getMovieVoteState(m).isHiddenForMe && (m.ratingAvg || 0) >= 4.5)
+    .sort((a, b) => ((b.ratingAvg || 0) - (a.ratingAvg || 0)) || movieSortDateKey(b).localeCompare(movieSortDateKey(a)));
+
+  const seedMovie = favSeeds.length > 0 ? favSeeds[seedOffset % favSeeds.length] : null;
+  const genreSlice = topGenres.length >= 2
+    ? [topGenres[0], topGenres[1 + (seedOffset % Math.max(1, topGenres.length - 1))]]
+    : topGenres;
+
+  return {
+    topGenres: genreSlice,
+    genreIdsCsv: genreSlice.map((g) => g.id).join(','),
+    genreNames: genreSlice.map((g) => g.name),
+    seedMovie,
+    favSeeds,
+  };
+}
+
+function isMovieAlreadyInFilmoteca(item) {
+  if (!item) return false;
+  const normT = normStr(item.title);
+  return movies.some((m) =>
+    !isTvItem(m) && (
+      (item.tmdbId && m.tmdbId && Number(m.tmdbId) === Number(item.tmdbId))
+      || (normT && normStr(m.title) === normT)
+    )
+  );
+}
+
+async function fetchTmdbDiscover(mode = 'for_you', { page = 1, seedOffset = 0, force = false } = {}) {
+  const m = (mode === 'trending' || mode === 'now_playing') ? mode : 'for_you';
+  const taste = getCoupleTasteProfile(seedOffset);
+  const cacheKey = `${m}|p${page}|s${seedOffset}|g${taste.genreIdsCsv}|seed${taste.seedMovie?.tmdbId || 0}`;
+  if (!force && _tmdbDiscoverCache.has(cacheKey)) {
+    return _tmdbDiscoverCache.get(cacheKey);
+  }
+
+  let results = [];
+  let needsUpgrade = false;
+  const sheetsUrl = syncState.apiUrl || getSavedSheetsUrl();
+  const key = syncState.tmdbKey || getSavedTmdbKey();
+
+  if (sheetsUrl && syncState.serverTmdbEnabled) {
+    const sep = sheetsUrl.includes('?') ? '&' : '?';
+    const pinParam = syncState.pin ? `&pin=${encodeURIComponent(syncState.pin)}` : '';
+    const gParam = m === 'for_you' && taste.genreIdsCsv ? `&genres=${encodeURIComponent(taste.genreIdsCsv)}` : '';
+    const sParam = m === 'for_you' && taste.seedMovie?.tmdbId ? `&seedId=${taste.seedMovie.tmdbId}` : '';
+    const data = await fetchSheetsJson(`${sheetsUrl}${sep}action=tmdb_discover&mode=${m}&page=${page}${gParam}${sParam}${pinParam}`);
+
+    // Detectar si Apps Script sigue en v1.5 (devuelve { rows: [...] } en vez de { results: [...] })
+    if (Array.isArray(data.results)) {
+      results = data.results;
+    } else {
+      needsUpgrade = true;
+      // Fallback elegante en Para vosotros usando recomendaciones de tmdb_details (v1.5)
+      if (m === 'for_you' && taste.favSeeds.length > 0) {
+        const picks = [
+          taste.favSeeds[seedOffset % taste.favSeeds.length],
+          taste.favSeeds[(seedOffset + 1) % taste.favSeeds.length],
+        ].filter(Boolean);
+        const seen = new Set();
+        const combined = [];
+        for (const sm of picks) {
+          try {
+            const det = await fetchTmdbMovieDetails(sm.tmdbId, 'movie');
+            (det?.recommendations || []).forEach((rec) => {
+              if (!rec || !rec.tmdbId || seen.has(rec.tmdbId)) return;
+              seen.add(rec.tmdbId);
+              combined.push(rec);
+            });
+          } catch (e) {}
+        }
+        results = combined;
+      }
+    }
+  } else if (key) {
+    const isBearer = key.length > 60 && key.includes('.');
+    const headers = isBearer ? { Authorization: `Bearer ${key}`, accept: 'application/json' } : {};
+    const callDirect = async (endpoint, qs) => {
+      const auth = isBearer ? '' : `api_key=${encodeURIComponent(key)}&`;
+      const res = await fetch(`https://api.themoviedb.org/3${endpoint}?${auth}language=es-ES&${qs}`, { headers });
+      const d = await res.json();
+      if (!res.ok) throw new Error(d.status_message || 'Error TMDB');
+      return Array.isArray(d.results) ? d.results : [];
+    };
+
+    const seen = new Set();
+    const pushArr = (arr) => {
+      arr.forEach((it) => {
+        if (!it || !it.id || seen.has(it.id)) return;
+        seen.add(it.id);
+        results.push(mapDirectTmdbSearchItem(it, 'movie'));
+      });
+    };
+
+    if (m === 'now_playing') {
+      pushArr(await callDirect('/movie/now_playing', `region=ES&page=${page}`));
+    } else if (m === 'trending') {
+      pushArr(await callDirect('/trending/movie/week', `page=${page}`));
+    } else {
+      if (taste.seedMovie?.tmdbId) {
+        try { pushArr((await callDirect(`/movie/${taste.seedMovie.tmdbId}/recommendations`, 'page=1')).slice(0, 10)); } catch (e) {}
+      }
+      const gq = taste.genreIdsCsv ? `&with_genres=${encodeURIComponent(taste.genreIdsCsv)}` : '';
+      try {
+        pushArr(await callDirect('/discover/movie', `include_adult=false&include_video=false&sort_by=popularity.desc&vote_average.gte=7.0&vote_count.gte=200&page=${page}${gq}`));
+      } catch (e) {}
+      if (results.length === 0) pushArr(await callDirect('/trending/movie/week', 'page=1'));
+    }
+  }
+
+  // Filtrar las que ya están en Filmoteca para que todo sea descubrimiento nuevo
+  const fresh = results.filter((it) => it && it.title && !isMovieAlreadyInFilmoteca(it));
+  let context = '';
+  if (m === 'for_you') {
+    if (taste.seedMovie && taste.genreNames.length > 0) {
+      context = `Porque os gustó «${taste.seedMovie.title}» · ${taste.genreNames.slice(0, 2).join(' & ')}`;
+    } else if (taste.genreNames.length > 0) {
+      context = `Basado en vuestros géneros top: ${taste.genreNames.slice(0, 2).join(' · ')}`;
+    } else {
+      context = 'Selección destacada de TMDB';
+    }
+  } else if (m === 'now_playing') {
+    context = 'Cartelera actual en cines de España';
+  } else {
+    context = 'Lo más popular esta semana en TMDB';
+  }
+
+  const payload = { items: fresh.slice(0, 14), context, needsUpgrade };
+  _tmdbDiscoverCache.set(cacheKey, payload);
+  return payload;
 }
 
 async function quickAddRecommendationToWatchlist(rec) {

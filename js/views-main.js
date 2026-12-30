@@ -233,6 +233,14 @@ function bindGlobalEvents() {
       return;
     }
 
+    // Pestañas de Descubrir (Registrar)
+    const discTabBtn = e.target.closest('[data-discover-tab]');
+    if (discTabBtn) {
+      const nextMode = discTabBtn.dataset.discoverTab || 'for_you';
+      loadDiscoverShelf({ mode: nextMode, force: false });
+      return;
+    }
+
     // Filtros Diario
     const dfBtn = e.target.closest('[data-diary-filter]');
     if (dfBtn) { uiState.diaryFilter = dfBtn.dataset.diaryFilter; updateDiaryListOnly(); return; }
@@ -303,6 +311,18 @@ function bindGlobalEvents() {
     const act = actEl.dataset.action;
 
     if (act === 'open-roulette') ensureRouletteAndRun();
+    else if (act === 'discover-refresh') loadDiscoverShelf({ mode: uiState.discoverTab || 'for_you', force: true, advance: true });
+    else if (act === 'discover-open-preview') openDiscoverMovieModal(Number(actEl.dataset.idx));
+    else if (act === 'discover-quick-add') {
+      e.stopPropagation();
+      const rec = (uiState.discoverItems || [])[Number(actEl.dataset.idx)];
+      if (rec) {
+        actEl.disabled = true;
+        actEl.classList.add('is-added');
+        actEl.innerHTML = UI_ICONS.check;
+        quickAddRecommendationToWatchlist(rec).then(() => updateDiscoverSlotOnly());
+      }
+    }
     else if (act === 'open-tie-breaker') ensureStatsAndRun('openTopTieBreakerModal', actEl.dataset.scope || uiState.statsTopScope || 'pair', '', actEl.dataset.media || uiState.statsMedia || 'movie');
     else if (act === 'open-device-user') openDeviceUserModal();
     else if (act === 'set-device-user') {

@@ -13,7 +13,7 @@ function canvasRoundRect(ctx, x, y, w, h, r) {
 }
 
 function drawPlumpStar(ctx, cx, cy, outerR, fillCol) {
-  const innerR = outerR * 0.49;
+  const innerR = outerR * 0.385;
   const pts = [];
   for (let i = 0; i < 10; i++) {
     const a = -Math.PI / 2 + (i * Math.PI) / 5;
@@ -27,7 +27,7 @@ function drawPlumpStar(ctx, cx, cy, outerR, fillCol) {
     const prev = pts[(i + 9) % 10];
     const curr = pts[i];
     const next = pts[(i + 1) % 10];
-    const t = i % 2 === 0 ? 0.24 : 0.18;
+    const t = i % 2 === 0 ? 0.08 : 0.04;
     const s = lerp(curr, prev, t);
     const e = lerp(curr, next, t);
     if (i === 0) ctx.moveTo(s[0], s[1]);
