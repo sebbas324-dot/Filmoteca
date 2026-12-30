@@ -434,13 +434,13 @@ html.dark .score-badge.is-low { background: rgba(244, 63, 94, 0.18); color: #FDA
 .score-badge.is-50.on-photo { background: linear-gradient(135deg, #B45309 0%, #F59E0B 100%); color: #FFFBEB; border-color: rgba(254, 240, 138, 0.65); }
 
 /* Telemetría en 1 fila (Registrar) */
-.tele-bar { display: flex; align-items: center; gap: 0.38rem; overflow-x: auto; }
+.tele-bar { display: flex; align-items: center; gap: 0.34rem; overflow-x: auto; }
 .tele-pill {
-  position: relative; height: 34px; flex: 1 1 0%; min-width: 0;
-  display: inline-flex; align-items: center; justify-content: center; gap: 0.28rem;
-  padding: 0 0.55rem; border-radius: 10px;
+  position: relative; height: 34px; flex: 1 0 auto; min-width: 0;
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.24rem;
+  padding: 0 0.52rem; border-radius: 10px;
   background: var(--surface); border: 1px solid var(--border);
-  font-size: 11.5px; font-weight: 700; color: var(--ink); white-space: nowrap; overflow: hidden;
+  font-size: 11px; font-weight: 700; color: var(--ink); white-space: nowrap; overflow: hidden;
 }
 .tele-pill.is-open { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
 .tele-pill.is-accent { border-color: rgba(217, 119, 6, 0.40); color: #B45309; }
@@ -1420,3 +1420,60 @@ html.dark .genre-meter-fill.is-tinted {
 
 .left-3\.5 { left: 0.875rem; }
 @media (min-width: 640px) { .sm\:text-base { font-size: 1rem; line-height: 1.5rem; } }
+
+
+/* ==================== V2.0: DESCUBRIR CINE (PARA VOSOTROS / TENDENCIAS / EN CINES) ==================== */
+.discover-poster-card {
+  width: 112px;
+  display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start;
+}
+.discover-poster-box {
+  position: relative; width: 100%; aspect-ratio: 2 / 3;
+  border-radius: 14px; overflow: hidden; background: #141215;
+  border: 1px solid var(--border);
+  box-shadow: 0 8px 20px -12px rgba(0, 0, 0, 0.45);
+}
+.discover-poster-grad {
+  position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.36) 0%, rgba(0, 0, 0, 0.0) 35%, rgba(0, 0, 0, 0.0) 68%, rgba(0, 0, 0, 0.42) 100%);
+}
+.discover-score-pill {
+  position: absolute; top: 6px; left: 6px;
+  display: inline-flex; align-items: center; gap: 0.2rem;
+  padding: 0.16rem 0.4rem; border-radius: 8px;
+  background: rgba(12, 10, 12, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  font-family: var(--font-mono); font-size: 9.5px; font-weight: 800; color: #FFFFFF; line-height: 1;
+}
+.discover-add-btn {
+  position: absolute; top: 6px; right: 6px;
+  width: 26px; height: 26px; border-radius: 999px;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: linear-gradient(135deg, rgba(159, 18, 57, 0.92), rgba(225, 29, 72, 0.92));
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  color: #FFFFFF;
+  box-shadow: 0 4px 10px -2px rgba(0, 0, 0, 0.48);
+}
+.discover-add-btn.is-added {
+  background: linear-gradient(135deg, #047857, #10B981);
+  border-color: rgba(167, 243, 208, 0.55);
+}
+@keyframes shimmerBg {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+.discover-skeleton {
+  background: linear-gradient(90deg, rgba(15, 23, 28, 0.06) 25%, rgba(15, 23, 28, 0.12) 50%, rgba(15, 23, 28, 0.06) 75%);
+  background-size: 200% 100%;
+  animation: shimmerBg 1.3s ease-in-out infinite;
+}
+html.dark .discover-skeleton {
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.06) 25%, rgba(255, 255, 255, 0.12) 50%, rgba(255, 255, 255, 0.06) 75%);
+  background-size: 200% 100%;
+}
+.discover-skel-line {
+  height: 10px; border-radius: 6px;
+  background: rgba(15, 23, 28, 0.08);
+}
+html.dark .discover-skel-line { background: rgba(255, 255, 255, 0.09); }
