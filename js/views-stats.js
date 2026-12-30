@@ -266,7 +266,7 @@ function buildProposalsCardHtml(proposals) {
     const diff = s.avg - r.avg;
     if (Math.abs(diff) >= 0.03) {
       leaderKey = diff > 0 ? 'sebas' : 'raquel';
-      leaderMsg = `★ ${profiles[leaderKey].name} gana por +${Math.abs(diff).toFixed(2)}`;
+      leaderMsg = `${profiles[leaderKey].name} gana por +${Math.abs(diff).toFixed(2)}`;
     }
   } else if (s.avg !== null) {
     leaderKey = 'sebas';
@@ -287,7 +287,7 @@ function buildProposalsCardHtml(proposals) {
             ${renderAvatarHtml(key, 'w-6 h-6 text-[9px]')}
             <span class="font-display text-xs font-extrabold text-ink truncate">${esc(prof.name)}</span>
           </div>
-          ${isLeader ? `<span class="font-mono-num text-[9.5px] font-extrabold text-gold shrink-0">★ TOP</span>` : ''}
+          ${isLeader ? `<span class="font-mono-num text-[9.5px] font-extrabold text-gold inline-flex items-center gap-0.5 shrink-0">${starSvg('w-2.5 h-2.5')} TOP</span>` : ''}
         </div>
         <div class="flex items-baseline justify-between gap-1">
           <span class="font-display text-2xl font-extrabold tabular-nums leading-none" style="color:${stObj.avg !== null ? prof.color : 'var(--ink-muted)'};">
@@ -338,7 +338,7 @@ function renderSagaVisualCardHtml(sg, extraCls = 'saga-cine-card snap-start shri
         <div class="movie-backdrop-grad"></div>
         ${sg.avg !== null ? `
           <span class="absolute top-2 right-2 score-badge on-photo ${getScoreBadgeClass(sg.avg)}">
-            <span class="star-glyph">★</span> ${sg.avg.toFixed(1)}
+            ${starSvg('star-ico')} ${sg.avg.toFixed(1)}
           </span>
         ` : ''}
         <div class="absolute bottom-2 left-2.5 right-2.5">
@@ -602,7 +602,7 @@ function buildPeopleStudiosCardHtml(st) {
                   </div>
                 </div>
                 <div class="flex items-center gap-1.5 shrink-0">
-                  ${item.avg !== null ? `<span class="score-badge ${getScoreBadgeClass(item.avg)}"><span class="star-glyph">★</span> ${item.avg.toFixed(1)}</span>` : ''}
+                  ${item.avg !== null ? `<span class="score-badge ${getScoreBadgeClass(item.avg)}">${starSvg('star-ico')} ${item.avg.toFixed(1)}</span>` : ''}
                   <span class="text-inkMuted text-xs font-bold">›</span>
                 </div>
               </button>
@@ -640,7 +640,7 @@ function openEntityMoviesModal(kind, name, idsCsv) {
                 </div>
               </div>
               <span class="score-badge ${vs.isHiddenForMe ? 'is-high' : getScoreBadgeClass(m.ratingAvg)} shrink-0">
-                ${vs.isHiddenForMe ? '🔒' : `★ ${fmtScore(m.ratingAvg)}`}
+                ${vs.isHiddenForMe ? UI_ICONS.lock : `${starSvg('star-ico')} ${fmtScore(m.ratingAvg)}`}
               </span>
             </button>
           `;
@@ -688,7 +688,7 @@ function buildTopRankingCardHtml(mediaType = 'movie', yearFilter = 'all') {
         <div class="movie-backdrop-grad"></div>
         <div class="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between gap-2">
           <span class="podium-rank-pill is-gold">${rankStr} · TOP</span>
-          <span class="score-badge on-photo ${getScoreBadgeClass(entry.score)}"><span class="star-glyph">★</span> ${entry.score.toFixed(1)}</span>
+          <span class="score-badge on-photo ${getScoreBadgeClass(entry.score)}">${starSvg('star-ico')} ${entry.score.toFixed(1)}</span>
         </div>
         <div class="absolute bottom-2.5 left-3 right-3">
           <div class="font-display text-base sm:text-lg font-extrabold text-white truncate leading-tight">${esc(m.title)}</div>
@@ -709,7 +709,7 @@ function buildTopRankingCardHtml(mediaType = 'movie', yearFilter = 'all') {
         <div class="movie-backdrop-grad"></div>
         <div class="absolute top-2 left-2 right-2 flex items-center justify-between gap-1">
           <span class="podium-rank-pill ${idx === 0 ? 'is-silver' : 'is-bronze'}">${rankStr}</span>
-          <span class="score-badge on-photo ${getScoreBadgeClass(entry.score)}" style="font-size:10.5px; padding:0.15rem 0.4rem;"><span class="star-glyph">★</span> ${entry.score.toFixed(1)}</span>
+          <span class="score-badge on-photo ${getScoreBadgeClass(entry.score)}" style="font-size:10.5px; padding:0.15rem 0.4rem;">${starSvg('star-ico')} ${entry.score.toFixed(1)}</span>
         </div>
         <div class="absolute bottom-2 left-2.5 right-2.5">
           <div class="font-display text-xs font-extrabold text-white line-clamp-2 leading-tight">${esc(m.title)}</div>
@@ -776,7 +776,7 @@ function buildTopRankingCardHtml(mediaType = 'movie', yearFilter = 'all') {
                         <div class="font-mono-num text-[10px] text-inkMuted truncate">${esc(subLine)}</div>
                       </div>
                     </div>
-                    <span class="score-badge ${getScoreBadgeClass(entry.score)} shrink-0"><span class="star-glyph">★</span> ${entry.score.toFixed(1)}</span>
+                    <span class="score-badge ${getScoreBadgeClass(entry.score)} shrink-0">${starSvg('star-ico')} ${entry.score.toFixed(1)}</span>
                   </button>
                 `;
               }).join('')}
@@ -872,7 +872,7 @@ function openTopTieBreakerModal(scope = 'pair', initialScoreKey = '', mediaType 
     });
     await persistBatchMovies(toPersist);
     renderStatsTab();
-    showToast(`¡Empate ★ ${selectedScoreKey} guardado!`, 'success');
+    showToast(`¡Empate ${selectedScoreKey} guardado!`, 'success');
     closeModal();
   };
 
@@ -904,7 +904,7 @@ function openTopTieBreakerModal(scope = 'pair', initialScoreKey = '', mediaType 
         ${tieGroups.map((g) => `
           <button type="button" data-tb="select-group" data-key="${g.scoreKey}"
             class="btn-tap chip-pill ${g.hasUnresolved ? 'is-gold' : ''} ${g.scoreKey === selectedScoreKey ? 'is-active' : ''}">
-            ★ ${g.scoreKey} (${g.items.length})${g.hasUnresolved ? ' · !' : ' ✓'}
+            ${starSvg('star-ico')} ${g.scoreKey} (${g.items.length})${g.hasUnresolved ? ' · !' : ' ✓'}
           </button>
         `).join('')}
       </div>
@@ -915,7 +915,7 @@ function openTopTieBreakerModal(scope = 'pair', initialScoreKey = '', mediaType 
       if (duel.done && duel.alreadyRanked) {
         contentHtml = `
           <div class="card-pro p-4 text-center space-y-3 anim-in">
-            <div class="font-display text-sm font-extrabold text-ink">Las ${grp.items.length} películas con ★ ${grp.scoreKey} ya están desempatadas</div>
+            <div class="font-display text-sm font-extrabold text-ink">Las ${grp.items.length} películas con ${grp.scoreKey} ya están desempatadas</div>
             <p class="text-xs text-inkMuted">Puedes ajustar puestos concretos en <strong>Orden manual</strong> o repetir los duelos desde cero.</p>
             <div class="grid grid-cols-2 gap-2">
               <button type="button" data-tb="restart-duel" class="btn-tap btn-gold-pro py-2.5 px-3 rounded-xl text-xs font-extrabold">⚔️ Repetir duelos</button>
@@ -929,7 +929,7 @@ function openTopTieBreakerModal(scope = 'pair', initialScoreKey = '', mediaType 
             <div class="hero-cinema p-3.5 text-center space-y-1">
               <div class="hero-top-rail"></div>
               <div class="font-mono-num text-[10px] font-bold uppercase tracking-widest text-amber-300">¡Duelos completados!</div>
-              <div class="font-display text-base font-extrabold text-white">Nuevo orden para ★ ${grp.scoreKey}</div>
+              <div class="font-display text-base font-extrabold text-white">Nuevo orden para ${grp.scoreKey}</div>
             </div>
             <div class="space-y-1.5">
               ${duel.sorted.map((m, idx) => `
@@ -952,7 +952,7 @@ function openTopTieBreakerModal(scope = 'pair', initialScoreKey = '', mediaType 
           <div class="space-y-3 anim-in">
             <div class="space-y-1.5">
               <div class="flex items-center justify-between font-mono-num text-[10px] font-bold text-inkMuted">
-                <span>DUELO ${duel.stepCount + 1} · ★ ${grp.scoreKey}</span>
+                <span>DUELO ${duel.stepCount + 1} · ${grp.scoreKey}</span>
                 <span>Quedan ${duel.queue.length + 1} por colocar</span>
               </div>
               <div class="score-bar-track"><div class="score-bar-fill" style="width:${Math.max(8, pct)}%; background:linear-gradient(90deg,#E11D48,#F59E0B);"></div></div>
@@ -970,7 +970,7 @@ function openTopTieBreakerModal(scope = 'pair', initialScoreKey = '', mediaType 
     } else {
       contentHtml = `
         <div class="space-y-2.5 anim-in">
-          <p class="text-[11px] text-inkMuted">Sube o baja películas dentro del empate de <strong>★ ${grp.scoreKey}</strong>.</p>
+          <p class="text-[11px] text-inkMuted">Sube o baja películas dentro del empate de <strong>${grp.scoreKey}</strong>.</p>
           <div class="space-y-1.5">
             ${manualList.map((m, idx) => `
               <div class="p-2.5 rounded-xl bg-surfaceAlt border flex items-center justify-between gap-2">
@@ -993,7 +993,7 @@ function openTopTieBreakerModal(scope = 'pair', initialScoreKey = '', mediaType 
             `).join('')}
           </div>
           <button type="button" data-tb="save-manual" class="btn-tap btn-primary-pro w-full py-2.5 rounded-xl text-xs sm:text-sm font-extrabold">
-            Guardar orden de ★ ${grp.scoreKey}
+            Guardar orden de ${grp.scoreKey}
           </button>
         </div>
       `;
@@ -1001,7 +1001,7 @@ function openTopTieBreakerModal(scope = 'pair', initialScoreKey = '', mediaType 
 
     openModal({
       title: `Desempatar Top · ${scopeLabel}`,
-      subtitle: `Tramo ★ ${grp.scoreKey} (${grp.items.length} películas)`,
+      subtitle: `Tramo ${grp.scoreKey} (${grp.items.length} películas)`,
       bodyHtml: `
         <div class="space-y-3">
           ${groupChipsHtml}
@@ -1167,7 +1167,7 @@ function buildMonthlyBarChartHtml(watched, yearFilter = 'all') {
                 <button type="button" data-action="open-movie-detail" data-id="${esc(m.id)}"
                   class="btn-tap chip-pill" style="height:24px; font-size:10.5px;">
                   <span class="truncate" style="max-width:120px;">${esc(m.title)}</span>
-                  ${(() => { const vs = getMovieVoteState(m); if (vs.isHiddenForMe) return '<strong class="text-gold">🔒</strong>'; if (vs.waitingOnOther) return '<strong class="text-inkMuted">⏳</strong>'; return m.ratingAvg !== null ? `<strong class="text-gold">★${fmtScore(m.ratingAvg)}</strong>` : ''; })()}
+                  ${(() => { const vs = getMovieVoteState(m); if (vs.isHiddenForMe) return '<strong class="text-gold">🔒</strong>'; if (vs.waitingOnOther) return '<strong class="text-inkMuted">⏳</strong>'; return m.ratingAvg !== null ? `<strong class="text-gold inline-flex items-center gap-0.5">${starSvg('w-2.5 h-2.5')}${fmtScore(m.ratingAvg)}</strong>` : ''; })()}
                 </button>
               `).join('')}
               ${sel.items.length > 8 ? `<span class="text-[10.5px] text-inkMuted font-bold">+${sel.items.length - 8} más</span>` : ''}
@@ -1415,7 +1415,7 @@ function renderStatsTab() {
             <h3 class="font-display text-sm font-extrabold text-ink">Hall of Fame · Doble 5.0</h3>
             <p class="text-[11px] text-inkMuted">Obras maestras en las que ambos pusisteis un 5.0</p>
           </div>
-          <span class="score-badge is-50 shrink-0"><span class="star-glyph">★</span> ${st.doubleFives.length}</span>
+          <span class="score-badge is-50 shrink-0">${starSvg('star-ico')} ${st.doubleFives.length}</span>
         </div>
         <div class="snap-x-strip flex items-start gap-2.5 overflow-x-auto no-scrollbar pb-1">
           ${st.doubleFives.map((m) => `
@@ -1425,7 +1425,7 @@ function renderStatsTab() {
                 ${m.posterUrl
                   ? `<img src="${esc(m.posterUrl)}" alt="${esc(m.title)}" loading="lazy" class="w-full h-full object-cover" />`
                   : renderMoviePosterFallbackHtml(m, true)}
-                <span class="hof-star-corner"><span class="star-glyph">★</span></span>
+                <span class="hof-star-corner">${starSvg('w-2.5 h-2.5')}</span>
               </div>
               <div class="font-display text-[10.5px] font-extrabold text-ink line-clamp-2 leading-tight mt-1.5 px-0.5">${esc(m.title)}</div>
             </button>
@@ -1521,32 +1521,39 @@ function renderStatsTab() {
     <!-- Ritmo Mensual -->
     <div id="stats-slot-monthly">${buildMonthlyBarChartHtml(st.watched, yearFilter)}</div>
 
-    <!-- Géneros más vistos (Interactivo + Nota media) -->
+    <!-- Géneros más vistos (Paleta Editorial por Género + Estrellas Redondeadas) -->
     ${st.genreStats && st.genreStats.length > 0 ? `
       <div class="card-pro p-4 space-y-3">
         <div class="flex items-start justify-between gap-2">
           <div>
             <h3 class="font-display text-sm font-extrabold text-ink">Géneros más vistos</h3>
-            <p class="text-[11px] text-inkMuted">Etiquetas TMDB (varias por peli) · toca para ver</p>
+            <p class="text-[11px] text-inkMuted">Etiquetas TMDB (varias por peli) · toca para explorar</p>
           </div>
           <span class="font-mono-num text-[10px] font-bold text-inkMuted shrink-0">Top ${st.genreStats.length}</span>
         </div>
-        <div class="space-y-1.5">
+        <div class="space-y-2">
           ${st.genreStats.map((gObj, idx) => {
-            const pct = Math.max(12, Math.round((gObj.count / st.genreStats[0].count) * 100));
+            const pct = Math.max(14, Math.round((gObj.count / st.genreStats[0].count) * 100));
+            const gc = getGenreColor(gObj.name);
             return `
               <button type="button" data-action="open-entity-movies" data-entity-kind="Género" data-entity-name="${esc(gObj.name)}" data-entity-ids="${esc(gObj.movieIds.join(','))}"
-                class="genre-meter-row btn-tap w-full text-left">
-                <div class="genre-meter-fill ${idx === 0 ? 'is-top' : ''}" style="width:${pct}%;"></div>
-                <div class="relative z-10 flex items-center justify-between gap-2 px-3 py-2">
-                  <div class="flex items-center gap-2 min-w-0">
-                    <span class="font-mono-num text-[10px] font-extrabold ${idx === 0 ? 'text-gold' : 'text-inkMuted'}">0${idx + 1}</span>
-                    <span class="font-display text-xs font-extrabold text-ink truncate">${esc(gObj.name)}</span>
+                class="genre-meter-row btn-tap w-full text-left" style="--g-hex:${gc.hex}; --g-rgb:${gc.rgb};">
+                <div class="genre-meter-fill is-tinted" style="width:${pct}%;"></div>
+                <div class="relative z-10 flex items-center justify-between gap-2 px-3 py-2.5">
+                  <div class="flex items-center gap-2.5 min-w-0">
+                    <span class="genre-color-pip" style="background:${gc.hex};"></span>
+                    <span class="font-mono-num text-[10px] font-extrabold text-inkMuted shrink-0">0${idx + 1}</span>
+                    <span class="font-display text-xs sm:text-sm font-extrabold text-ink truncate">${esc(gObj.name)}</span>
                   </div>
-                  <div class="flex items-center gap-2 font-mono-num text-[11px] shrink-0">
-                    ${gObj.avg !== null ? `<span class="text-gold font-extrabold">★${gObj.avg.toFixed(1)}</span>` : ''}
-                    <span class="font-extrabold text-ink">${gObj.count}</span>
-                    <span class="text-inkMuted text-xs">›</span>
+                  <div class="flex items-center gap-2 shrink-0">
+                    ${gObj.avg !== null ? `
+                      <span class="genre-score-pill">
+                        ${starSvg('w-3 h-3 text-gold')}
+                        <span>${gObj.avg.toFixed(1)}</span>
+                      </span>
+                    ` : ''}
+                    <span class="font-mono-num text-xs font-extrabold text-ink text-right" style="min-width:22px;">${gObj.count}</span>
+                    <span class="text-inkMuted text-xs font-bold">›</span>
                   </div>
                 </div>
               </button>

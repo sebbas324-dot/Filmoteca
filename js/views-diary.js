@@ -125,7 +125,7 @@ function renderDiaryTab() {
   const filterChips = [
     { id: 'all',     label: `Todas (${watched.length})` },
     { id: 'partial', label: partialCount > 0 ? `🔒 Pendientes (${partialCount})` : 'Pendientes' },
-    { id: 'perfect', label: '★ 5.0 Doble' },
+    { id: 'perfect', label: '5.0 Doble', star: true },
     { id: 'tie',     label: 'Acuerdos' },
     { id: 'clash',   label: 'Polémicas Δ' },
     ...(rewatchCount > 0 ? [{ id: 'rewatch', label: `↻ Rewatches (${rewatchCount})` }] : []),
@@ -144,7 +144,7 @@ function renderDiaryTab() {
       <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
         ${filterChips.map((c) => `
           <button type="button" data-diary-filter="${c.id}"
-            class="btn-tap chip-pill ${c.id === 'partial' && partialCount > 0 ? 'is-gold' : ''} ${f === c.id ? 'is-active' : ''}">${esc(c.label)}</button>
+            class="btn-tap chip-pill ${c.id === 'partial' && partialCount > 0 ? 'is-gold' : ''} ${f === c.id ? 'is-active' : ''}">${c.star ? starSvg('w-3 h-3') : ''}<span>${esc(c.label)}</span></button>
         `).join('')}
       </div>
     </div>
@@ -168,7 +168,7 @@ function renderDiaryMovieRowHtml(m) {
   const isExp = uiState.diaryExpandedId === m.id;
   const double5 = !vs.isHiddenForMe && isDoubleFive(m);
 
-  let rightBadgeHtml = `<span class="score-badge ${getScoreBadgeClass(m.ratingAvg)} shrink-0"><span class="star-glyph">★</span> ${fmtScore(m.ratingAvg)}</span>`;
+  let rightBadgeHtml = `<span class="score-badge ${getScoreBadgeClass(m.ratingAvg)} shrink-0">${starSvg('star-ico')} ${fmtScore(m.ratingAvg)}</span>`;
   if (vs.isHiddenForMe) {
     rightBadgeHtml = `<span class="score-badge is-high shrink-0">🔒 ${vs.needsMyVote ? 'Votar' : 'Oculta'}</span>`;
   } else if (vs.waitingOnOther) {

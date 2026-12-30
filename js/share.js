@@ -12,6 +12,35 @@ function canvasRoundRect(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
+function drawPlumpStar(ctx, cx, cy, outerR, fillCol) {
+  const innerR = outerR * 0.49;
+  const pts = [];
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + (i * Math.PI) / 5;
+    const rad = i % 2 === 0 ? outerR : innerR;
+    pts.push([cx + rad * Math.cos(a), cy + rad * Math.sin(a)]);
+  }
+  const lerp = (p1, p2, t) => [p1[0] + (p2[0] - p1[0]) * t, p1[1] + (p2[1] - p1[1]) * t];
+  ctx.save();
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const prev = pts[(i + 9) % 10];
+    const curr = pts[i];
+    const next = pts[(i + 1) % 10];
+    const t = i % 2 === 0 ? 0.24 : 0.18;
+    const s = lerp(curr, prev, t);
+    const e = lerp(curr, next, t);
+    if (i === 0) ctx.moveTo(s[0], s[1]);
+    else ctx.lineTo(s[0], s[1]);
+    ctx.quadraticCurveTo(curr[0], curr[1], e[0], e[1]);
+  }
+  ctx.closePath();
+  ctx.fillStyle = fillCol;
+  ctx.fill();
+  ctx.restore();
+}
+
+
 function canvasTrunc(ctx, text, maxW) {
   const s = String(text || '');
   if (ctx.measureText(s).width <= maxW) return s;
@@ -150,16 +179,25 @@ function buildMoviePngCanvas(movie, img, theme = 'dark') {
   grad.addColorStop(1, 'rgba(9,6,8,0.92)');
   ctx.fillStyle = grad; ctx.fillRect(bx, by, bw, bh);
 
-  const avgText = movie.ratingAvg !== null ? `★ ${fmtScore(movie.ratingAvg)}` : 'POR VER';
+  const hasAvg = movie.ratingAvg !== null;
+  const avgNumTxt = hasAvg ? fmtScore(movie.ratingAvg) : 'POR VER';
   ctx.font = '800 32px "IBM Plex Mono", monospace';
-  const tw = ctx.measureText(avgText).width + 44;
-  canvasRoundRect(ctx, bx + bw - tw - 28, by + 26, tw, 58, 18);
+  const numW = ctx.measureText(avgNumTxt).width;
+  const tw = hasAvg ? (numW + 80) : (numW + 44);
+  const pillX = bx + bw - tw - 28, pillY = by + 26;
+  canvasRoundRect(ctx, pillX, pillY, tw, 58, 18);
   ctx.fillStyle = isDoubleFive(movie) ? '#D97706' : 'rgba(12,13,16,0.82)';
   ctx.fill();
   ctx.strokeStyle = 'rgba(253,224,71,0.55)'; ctx.lineWidth = 2; ctx.stroke();
-  ctx.fillStyle = '#FFFBEB'; ctx.textAlign = 'center';
-  ctx.fillText(avgText, bx + bw - tw / 2 - 28, by + 66);
-  ctx.textAlign = 'left';
+  if (hasAvg) {
+    drawPlumpStar(ctx, pillX + 32, pillY + 29, 13, '#FFFBEB');
+    ctx.fillStyle = '#FFFBEB';
+    ctx.fillText(avgNumTxt, pillX + 54, pillY + 40);
+  } else {
+    ctx.fillStyle = '#FFFBEB'; ctx.textAlign = 'center';
+    ctx.fillText(avgNumTxt, pillX + tw / 2, pillY + 40);
+    ctx.textAlign = 'left';
+  }
 
   ctx.font = '800 50px "Space Grotesk", "Manrope", sans-serif';
   ctx.fillStyle = '#FFFFFF';
@@ -213,7 +251,7 @@ function buildMoviePngCanvas(movie, img, theme = 'dark') {
     ctx.font = '700 20px "IBM Plex Mono", monospace';
     ctx.fillStyle = diff === 0 ? pal.emerald : pal.muted;
     ctx.textAlign = 'center';
-    ctx.fillText(diff === 0 ? '★ ACUERDO EXACTO EN LA PUNTUACIÓN' : `DIFERENCIA DE OPINIÓN: Δ ${diff.toFixed(1)}`, W / 2, sy + 284);
+    ctx.fillText(diff === 0 ? 'ACUERDO EXACTO EN LA PUNTUACIÓN' : `DIFERENCIA DE OPINIÓN: Δ ${diff.toFixed(1)}`, W / 2, sy + 284);
     ctx.textAlign = 'left';
   }
 
@@ -419,16 +457,17 @@ function buildRecapPngCanvas(theme = 'dark', yearFilter = 'all', assets = {}) {
     ctx.fillText(`${profiles.sebas.name} ${fmtScore(m1.ratingSebas)}  ·  ${profiles.raquel.name} ${fmtScore(m1.ratingRaquel)}`, sx + 144, sy + 152);
 
     // Score Badge derecho
-    const sc1 = `★ ${fmtScore(m1.ratingAvg)}`;
+    const sc1Num = fmtScore(m1.ratingAvg);
     ctx.font = '800 36px "Space Grotesk", sans-serif';
-    const sc1W = ctx.measureText(sc1).width + 44;
-    canvasRoundRect(ctx, sx + sw - sc1W - 24, sy + 56, sc1W, 74, 20);
-    const gBtn = ctx.createLinearGradient(sx + sw - sc1W - 24, sy + 56, sx + sw - 24, sy + 130);
+    const sc1W = ctx.measureText(sc1Num).width + 84;
+    const sc1X = sx + sw - sc1W - 24, sc1Y = sy + 56;
+    canvasRoundRect(ctx, sc1X, sc1Y, sc1W, 74, 20);
+    const gBtn = ctx.createLinearGradient(sc1X, sc1Y, sc1X + sc1W, sc1Y + 74);
     gBtn.addColorStop(0, '#B45309'); gBtn.addColorStop(1, '#F59E0B');
     ctx.fillStyle = gBtn; ctx.fill();
-    ctx.fillStyle = '#FFFBEB'; ctx.textAlign = 'center';
-    ctx.fillText(sc1, sx + sw - sc1W / 2 - 24, sy + 106);
-    ctx.textAlign = 'left';
+    drawPlumpStar(ctx, sc1X + 34, sc1Y + 37, 14, '#FFFBEB');
+    ctx.fillStyle = '#FFFBEB';
+    ctx.fillText(sc1Num, sc1X + 58, sc1Y + 50);
     ctx.restore();
   }
 
@@ -459,13 +498,16 @@ function buildRecapPngCanvas(theme = 'dark', yearFilter = 'all', assets = {}) {
     ctx.fillText(`#${idx + 2}`, px + 36, py + 35);
 
     // Score pill top-right
-    const sTxt = `★ ${fmtScore(m.ratingAvg)}`;
+    const sNum = fmtScore(m.ratingAvg);
     ctx.font = '800 17px "IBM Plex Mono", monospace';
-    const sTw = ctx.measureText(sTxt).width + 20;
-    canvasRoundRect(ctx, px + pW - sTw - 12, py + 12, sTw, 34, 10);
+    const sTw = ctx.measureText(sNum).width + 40;
+    const spX = px + pW - sTw - 12, spY = py + 12;
+    canvasRoundRect(ctx, spX, spY, sTw, 34, 10);
     ctx.fillStyle = isDoubleFive(m) ? '#D97706' : 'rgba(12, 10, 12, 0.84)'; ctx.fill();
+    drawPlumpStar(ctx, spX + 16, spY + 17, 7.2, '#FFFBEB');
     ctx.fillStyle = '#FFFBEB';
-    ctx.fillText(sTxt, px + pW - sTw / 2 - 12, py + 35);
+    ctx.textAlign = 'left';
+    ctx.fillText(sNum, spX + 28, spY + 23);
     ctx.textAlign = 'left';
 
     // Título (hasta 2 líneas)
@@ -615,7 +657,7 @@ function buildRecapPngCanvas(theme = 'dark', yearFilter = 'all', assets = {}) {
     htPos ? '#059669' : '#E11D48',
     ht ? ht.movie : (st.doubleFives[0] || null),
     assets.hotTakePoster,
-    ht ? (ht.delta > 0 ? `+${ht.delta.toFixed(1)}` : ht.delta.toFixed(1)) : '★ 5.0',
+    ht ? (ht.delta > 0 ? `+${ht.delta.toFixed(1)}` : ht.delta.toFixed(1)) : '5.0 / 5',
     htPos ? (pal.isLight ? 'rgba(5,150,105,0.14)' : 'rgba(52,211,153,0.20)') : (pal.isLight ? 'rgba(225,29,72,0.12)' : 'rgba(244,63,94,0.22)'),
     htPos ? (pal.isLight ? '#047857' : '#6EE7B7') : (pal.isLight ? '#BE123C' : '#FDA4AF'),
     ht ? `Vosotros ${ht.yours.toFixed(1)} · Mundo ${ht.world.toFixed(1)}` : `${st.doubleFives.length} dobles 5.0`

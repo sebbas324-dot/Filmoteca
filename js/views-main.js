@@ -347,7 +347,7 @@ function bindGlobalEvents() {
         persistSingleMovieRecord({ ...target, priority: nextP, meta: nextMeta }, { clearFields: nextP ? [] : ['priority'] })
           .then(() => {
             renderActiveTab();
-            showToast(nextP ? `★ «${target.title}» en Próximas` : `Quitada de Próximas`, 'neutral');
+            showToast(nextP ? `«${target.title}» en Próximas` : `Quitada de Próximas`, 'neutral');
           });
       }
     } else if (act === 'tv-next-ep') {

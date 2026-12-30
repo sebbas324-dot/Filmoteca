@@ -253,13 +253,19 @@ function renderCatalogTab() {
       <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
         ${tab === 'watchlist' && priorityCnt > 0 ? `
           <button type="button" data-action="toggle-cat-priority" class="btn-tap chip-pill is-gold ${onlyPrio ? 'is-active' : ''}">
-            ★ Próximas (${priorityCnt})
+            ${starSvg('star-ico')}<span>Próximas (${priorityCnt})</span>
           </button>
         ` : ''}
         <button type="button" data-cat-genre="all" class="btn-tap chip-pill ${genre === 'all' ? 'is-active' : ''}">Todos los géneros</button>
-        ${usedGenres.slice(0, 12).map((g) => `
-          <button type="button" data-cat-genre="${esc(g)}" class="btn-tap chip-pill ${genre === g ? 'is-active' : ''}">${esc(g)}</button>
-        `).join('')}
+        ${usedGenres.slice(0, 12).map((g) => {
+          const gc = getGenreColor(g);
+          return `
+            <button type="button" data-cat-genre="${esc(g)}" class="btn-tap chip-pill ${genre === g ? 'is-active' : ''}">
+              <span class="chip-genre-dot" style="background:${gc.hex};"></span>
+              <span>${esc(g)}</span>
+            </button>
+          `;
+        }).join('')}
       </div>
     ` : ''}
 
@@ -281,8 +287,8 @@ function renderCardTopRightBadgeHtml(m, vs) {
   }
   if (m.status === 'watchlist') {
     const upLbl = getUpcomingCountdownLabel(m);
-    if (upLbl) return `<span class="score-badge on-photo is-upcoming-badge">${UI_ICONS.calendar}<span>${esc(upLbl)}</span></span>`;
-    if (m.priority) return `<span class="score-badge on-photo is-50">★ Próxima</span>`;
+    if (upLbl) return `<span class="score-badge on-photo is-upcoming-badge">${UI_ICONS.calendarSm}<span>${esc(upLbl)}</span></span>`;
+    if (m.priority) return `<span class="score-badge on-photo is-50">${starSvg('star-ico')}<span>Próxima</span></span>`;
     return '';
   }
   if (vs.isHiddenForMe) {
@@ -293,7 +299,7 @@ function renderCardTopRightBadgeHtml(m, vs) {
     return `<span class="score-badge on-photo is-waiting-badge">⏳ Falta ${esc(otherName)}</span>`;
   }
   if (m.ratingAvg !== null) {
-    return `<span class="score-badge on-photo ${getScoreBadgeClass(m.ratingAvg)}"><span class="star-glyph">★</span> ${fmtScore(m.ratingAvg)}</span>`;
+    return `<span class="score-badge on-photo ${getScoreBadgeClass(m.ratingAvg)}">${starSvg('star-ico')} ${fmtScore(m.ratingAvg)}</span>`;
   }
   return '';
 }
@@ -403,7 +409,7 @@ function renderCatalogGalleryCard(m) {
               <button type="button" data-action="toggle-movie-priority" data-id="${esc(m.id)}"
                 class="btn-tap w-7 h-7 rounded-lg border inline-flex items-center justify-center shrink-0 ${m.priority ? 'btn-gold-pro' : 'bg-surfaceAlt text-inkMuted'}"
                 title="${m.priority ? 'Quitar de Próximas' : 'Marcar como Próxima'}">
-                <span class="star-glyph text-xs">${m.priority ? '★' : '☆'}</span>
+                ${m.priority ? starSvg('w-3.5 h-3.5') : starOutlineSvg('w-3.5 h-3.5')}
               </button>
               <span class="text-[11px] text-inkMuted truncate">${(m.genres && m.genres.length) ? esc(m.genres.slice(0, 2).join(' · ')) : 'Pendiente'}</span>
             </div>
@@ -434,7 +440,7 @@ function renderCatalogPosterCard(m) {
   const vs = getMovieVoteState(m);
   const double5 = isW && !vs.isHiddenForMe && isDoubleFive(m);
 
-  let topBadge = `<span class="absolute top-2 left-2 status-pill is-watchlist on-photo">${m.priority ? '★ Próxima' : (isUpcomingRelease(m) ? esc(getUpcomingCountdownLabel(m) || 'Estreno') : 'Por ver')}</span>`;
+  let topBadge = `<span class="absolute top-2 left-2 status-pill is-watchlist on-photo">${m.priority ? `${starSvg('w-2.5 h-2.5')} Próxima` : (isUpcomingRelease(m) ? esc(getUpcomingCountdownLabel(m) || 'Estreno') : 'Por ver')}</span>`;
   let subLine = '';
   if (isWatching) {
     topBadge = `<span class="absolute top-2 right-2 score-badge on-photo is-locked-badge">${esc(formatTvProgress(m))}</span>`;
@@ -449,7 +455,7 @@ function renderCatalogPosterCard(m) {
       subLine = `<div class="font-mono-num text-[9.5px] text-white/80 mt-0.5">Tú ${fmtScore(myVal)} · Esperando</div>`;
     } else {
       topBadge = m.ratingAvg !== null
-        ? `<span class="absolute top-2 right-2 score-badge on-photo ${getScoreBadgeClass(m.ratingAvg)}"><span class="star-glyph">★</span> ${fmtScore(m.ratingAvg)}</span>`
+        ? `<span class="absolute top-2 right-2 score-badge on-photo ${getScoreBadgeClass(m.ratingAvg)}">${starSvg('star-ico')} ${fmtScore(m.ratingAvg)}</span>`
         : '';
       subLine = `<div class="font-mono-num text-[9.5px] text-white/80 mt-0.5">${profiles.sebas.initials} ${fmtScore(m.ratingSebas)} · ${profiles.raquel.initials} ${fmtScore(m.ratingRaquel)}</div>`;
     }
@@ -472,7 +478,7 @@ function renderCatalogPosterCard(m) {
 
 function openCatalogSortModal() {
   const opts = [
-    { id: 'recent',      l: 'Recientes / Prioridad',   d: 'Por fecha de visionado (y ★ Próximas arriba en Por ver)' },
+    { id: 'recent',      l: 'Recientes / Prioridad',   d: 'Por fecha de visionado (y Próximas arriba en Por ver)' },
     { id: 'avg_desc',    l: 'Mejor nota media',        d: 'Del 5.0 hacia abajo' },
     { id: 'sebas_desc',  l: `Favoritas de ${profiles.sebas.name}`,  d: `Ordenadas por la nota de ${profiles.sebas.name}` },
     { id: 'raquel_desc', l: `Favoritas de ${profiles.raquel.name}`, d: `Ordenadas por la nota de ${profiles.raquel.name}` },
@@ -597,7 +603,7 @@ function buildLiveTmdbSectionHtml(movie, details) {
       ${showRecs ? `
         <div class="card-pro p-3 space-y-2">
           <div class="flex items-center justify-between gap-2">
-            <span class="font-display text-xs font-extrabold text-ink">Porque os encantó (${fmtScore(movie.ratingAvg)}★)</span>
+            <span class="font-display text-xs font-extrabold text-ink">Porque os encantó (${fmtScore(movie.ratingAvg)})</span>
             <span class="font-mono-num text-[9.5px] text-inkMuted">TMDB</span>
           </div>
           <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
@@ -875,39 +881,53 @@ function openMovieDetailModal(movieId, { justSaved = false, justRevealed = false
             <span class="font-mono-num text-sm font-extrabold text-gold shrink-0">?.?</span>
           </div>
 
-          <div class="voter-box space-y-2.5" style="--voter-col:${qvProf.color}; border-color:rgba(217,119,6,0.42);">
-            <div class="flex items-center justify-between gap-2">
-              <div class="flex items-center gap-2 min-w-0">
-                ${renderAvatarHtml(qvVoterKey, 'w-7 h-7 text-[10px]')}
+          <div class="rating-console ${hasQv ? 'is-scored' : ''}" style="--voter-col:${qvProf.color}; border-color:rgba(217,119,6,0.42);">
+            <div id="qv-console-bar" class="rating-console-bar" style="width:${hasQv ? qvPct : 0}%; background:${qvProf.color};"></div>
+            <div class="flex items-start justify-between gap-2.5">
+              <div class="flex items-center gap-2.5 min-w-0">
+                ${renderAvatarHtml(qvVoterKey, 'w-8 h-8 text-[10px]')}
                 <div class="min-w-0">
-                  <div class="font-display text-sm font-extrabold text-ink leading-tight">Tu nota (${esc(qvProf.name)})</div>
-                  <div class="text-[10.5px] font-semibold text-gold">Puntúa para revelar ambas notas</div>
+                  <div class="font-display text-sm font-extrabold text-ink leading-tight">${esc(qvProf.name)}</div>
+                  <div class="text-[10.5px] font-semibold text-gold mt-0.5">Puntúa para revelar ambas</div>
                 </div>
               </div>
-              <div class="score-stepper shrink-0">
-                <button type="button" data-qv-action="step" data-delta="-0.1" class="btn-tap score-step-btn" aria-label="Bajar 0.1">−</button>
-                <span id="qv-score-val" class="font-mono-num text-base font-extrabold tabular-nums text-center min-w-[40px]"
-                  style="color:${hasQv ? qvProf.color : 'var(--ink-muted)'};">
-                  ${hasQv ? qvScore.toFixed(1) : '—'}
-                </span>
-                <button type="button" data-qv-action="step" data-delta="0.1" class="btn-tap score-step-btn" aria-label="Subir 0.1">+</button>
+              <div class="flex flex-col items-end shrink-0">
+                <div class="flex items-baseline gap-0.5">
+                  <span id="qv-score-val" class="font-display text-[28px] font-extrabold tabular-nums leading-none"
+                    style="color:${hasQv ? qvProf.color : 'var(--ink-muted)'};">
+                    ${hasQv ? qvScore.toFixed(1) : '—'}
+                  </span>
+                  <span class="font-mono-num text-[11px] font-bold text-inkMuted">/5</span>
+                </div>
+                <div id="qv-verdict" class="rating-verdict-text is-${getScoreVerdict(qvScore).tone} mt-0.5">${esc(getScoreVerdict(qvScore).label)}</div>
               </div>
             </div>
 
-            <div class="flex items-center justify-between gap-2">
-              <div class="flex items-center gap-0.5" id="qv-stars-wrap">
-                ${renderHalfStarPickerHtml(qvVoterKey, qvScore, qvProf.color, 'qv-set-star')}
+            <div class="rating-stars-stage">
+              <div class="flex items-center justify-center gap-1.5" id="qv-stars-wrap">
+                ${renderHalfStarPickerHtml(qvVoterKey, qvScore, qvProf.color, 'qv-set-star', 'w-8 h-8')}
               </div>
-              
             </div>
 
-            <input id="qv-range-input" type="range" min="0" max="5" step="0.1" value="${hasQv ? qvScore : 0}"
-              class="cine-range-filled ${hasQv ? 'has-val' : ''}"
-              style="--slider-col:${qvProf.color}; --slider-pct:${qvPct}%;" />
+            <div class="space-y-1">
+              <div class="precision-rail">
+                <button type="button" data-qv-action="step" data-delta="-0.1" class="btn-tap precision-step-btn" aria-label="Bajar 0.1">−0.1</button>
+                <div class="flex-1 min-w-0 flex flex-col justify-center">
+                  <input id="qv-range-input" type="range" min="0" max="5" step="0.1" value="${hasQv ? qvScore : 0}"
+                    class="cine-range-filled ${hasQv ? 'has-val' : ''}"
+                    style="--slider-col:${qvProf.color}; --slider-pct:${qvPct}%;" />
+                </div>
+                <button type="button" data-qv-action="step" data-delta="0.1" class="btn-tap precision-step-btn" aria-label="Subir 0.1">+0.1</button>
+              </div>
+              <div class="precision-scale-ticks" aria-hidden="true">
+                <span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span>
+              </div>
+            </div>
 
             <button type="button" data-qv-action="submit-reveal" ${!hasQv ? 'disabled' : ''}
-              class="btn-tap btn-gold-pro w-full py-2.5 px-4 rounded-xl font-display text-sm font-extrabold disabled:opacity-40">
-              ★ Guardar y revelar notas
+              class="btn-tap btn-gold-pro w-full py-2.5 px-4 rounded-xl font-display text-sm font-extrabold inline-flex items-center justify-center gap-1.5 disabled:opacity-40">
+              ${starSvg('star-ico')}
+              <span>Guardar y revelar notas</span>
             </button>
           </div>
 
@@ -922,7 +942,7 @@ function openMovieDetailModal(movieId, { justSaved = false, justRevealed = false
         ${justRevealed ? `
           <div class="hero-cinema p-4 text-center space-y-2 anim-in">
             <div class="hero-top-rail"></div>
-            <div class="font-mono-num text-[10px] font-bold uppercase tracking-widest text-amber-300">★ ¡Notas reveladas!</div>
+            <div class="font-mono-num text-[10px] font-bold uppercase tracking-widest text-amber-300">¡Notas reveladas!</div>
             <div class="flex items-center justify-center gap-6 pt-0.5">
               <div>
                 <div class="text-[11px] font-bold text-white/75">${esc(profiles.sebas.name)}</div>
@@ -930,7 +950,7 @@ function openMovieDetailModal(movieId, { justSaved = false, justRevealed = false
               </div>
               <div class="px-3.5 py-2 rounded-2xl bg-white/10 border border-white/15">
                 <div class="font-mono-num text-[9px] uppercase text-amber-200">Media</div>
-                <div class="font-display text-2xl font-extrabold text-amber-300 tabular-nums leading-none mt-0.5"><span class="star-glyph text-base">★</span> ${fmtScore(curM.ratingAvg)}</div>
+                <div class="font-display text-2xl font-extrabold text-amber-300 tabular-nums leading-none mt-0.5">${starSvg('w-4 h-4')} ${fmtScore(curM.ratingAvg)}</div>
               </div>
               <div>
                 <div class="text-[11px] font-bold text-white/75">${esc(profiles.raquel.name)}</div>
@@ -1006,14 +1026,12 @@ function openMovieDetailModal(movieId, { justSaved = false, justRevealed = false
                       ${rw.place ? `<span class="text-inkMuted"> · ${esc(rw.place)}</span>` : ''}
                       ${rw.notes ? `<div class="italic text-inkMuted truncate mt-0.5">"${esc(rw.notes)}"</div>` : ''}
                     </div>
-                    <span class="font-mono-num text-[11px] font-extrabold text-ink shrink-0">
-                      ★ ${fmtScore(rw.ratingAvg)}
-                    </span>
+                    <span class="font-mono-num text-[11px] font-extrabold text-ink inline-flex items-center gap-1 shrink-0">${starSvg('w-3 h-3 text-gold')} ${fmtScore(rw.ratingAvg)}</span>
                   </div>
                 `).join('')}
                 <div class="p-2 rounded-xl bg-surfaceAlt border flex items-center justify-between gap-2 text-[11px]" style="border-color:rgba(217,119,6,0.38);">
                   <span class="font-mono-num font-bold text-ink">${rws.length + 1}ª vez (actual) · ${esc(formatDisplayDate(curM.dateWatched))}</span>
-                  <span class="font-mono-num text-[11px] font-extrabold text-gold shrink-0">★ ${fmtScore(curM.ratingAvg)}</span>
+                  <span class="font-mono-num text-[11px] font-extrabold text-gold inline-flex items-center gap-1 shrink-0">${starSvg('w-3 h-3')} ${fmtScore(curM.ratingAvg)}</span>
                 </div>
               </div>
             </div>
@@ -1043,12 +1061,12 @@ function openMovieDetailModal(movieId, { justSaved = false, justRevealed = false
     const watchlistBarHtml = isWatchlist ? `
       <div class="card-pro p-3 flex items-center justify-between gap-2">
         <div class="min-w-0">
-          <div class="text-xs font-extrabold text-ink">${curM.priority ? '★ Marcada como Próxima' : 'Lista de Por ver'}</div>
+          <div class="text-xs font-extrabold text-ink">${curM.priority ? 'Marcada como Próxima' : 'Lista de Por ver'}</div>
           <div class="text-[10.5px] text-inkMuted truncate">${isUpcomingRelease(curM) ? `Estreno previsto: ${formatDisplayDate(curM.releaseDate)}` : 'Pincha la estrella para subirla arriba'}</div>
         </div>
         <button type="button" data-qv-action="toggle-priority"
           class="btn-tap chip-pill is-gold ${curM.priority ? 'is-active' : ''} shrink-0">
-          ${curM.priority ? '★ Próxima' : '☆ Priorizar'}
+          ${curM.priority ? `${starSvg('star-ico')}<span>Próxima</span>` : `${starOutlineSvg('star-ico')}<span>Priorizar</span>`}
         </button>
       </div>
     ` : '';
@@ -1078,7 +1096,10 @@ function openMovieDetailModal(movieId, { justSaved = false, justRevealed = false
 
         ${(curM.genres && curM.genres.length > 0) ? `
           <div class="flex flex-wrap gap-1.5">
-            ${curM.genres.map((g) => `<span class="chip-pill" style="height:24px; font-size:10.5px;">${esc(g)}</span>`).join('')}
+            ${curM.genres.map((g) => {
+              const gc = getGenreColor(g);
+              return `<span class="chip-pill" style="height:25px; font-size:10.5px; background:rgba(${gc.rgb}, 0.10); border-color:rgba(${gc.rgb}, 0.26); color:var(--ink);"><span class="w-1.5 h-1.5 rounded-full shrink-0" style="background:${gc.hex};"></span><span>${esc(g)}</span></span>`;
+            }).join('')}
           </div>
         ` : ''}
 
@@ -1208,7 +1229,12 @@ function openMovieDetailModal(movieId, { justSaved = false, justRevealed = false
         valEl.textContent = hasV ? qvScore.toFixed(1) : '—';
         valEl.style.color = hasV ? qvProf.color : 'var(--ink-muted)';
       }
-      if (starsEl) starsEl.innerHTML = renderHalfStarPickerHtml(qvVoterKey, qvScore, qvProf.color, 'qv-set-star');
+      if (starsEl) starsEl.innerHTML = renderHalfStarPickerHtml(qvVoterKey, qvScore, qvProf.color, 'qv-set-star', 'w-8 h-8');
+      const vEl = document.getElementById('qv-verdict');
+      const vd = getScoreVerdict(qvScore);
+      if (vEl) { vEl.textContent = vd.label; vEl.className = `rating-verdict-text is-${vd.tone} mt-0.5`; }
+      const barEl = document.getElementById('qv-console-bar');
+      if (barEl) barEl.style.width = `${hasV ? Math.round((qvScore / 5) * 100) : 0}%`;
       if (rangeEl) {
         rangeEl.value = hasV ? qvScore : 0;
         rangeEl.style.setProperty('--slider-pct', `${hasV ? Math.round((qvScore / 5) * 100) : 0}%`);
@@ -1278,8 +1304,8 @@ function openMovieDetailModal(movieId, { justSaved = false, justRevealed = false
         launchCelebrationSparkles();
         showToast(
           isDoubleFive(saved)
-            ? `★ ¡5.0 unánime en ${saved.title}!`
-            : `★ ¡Reveladas! Media ${fmtScore(saved.ratingAvg)}`,
+            ? `¡5.0 unánime en ${saved.title}!`
+            : `¡Reveladas! Media ${fmtScore(saved.ratingAvg)}`,
           'gold'
         );
         openMovieDetailModal(saved.id, { justRevealed: true });
@@ -1298,7 +1324,7 @@ function openMovieDetailModal(movieId, { justSaved = false, justRevealed = false
         else delete nextMeta.priority;
         await persistSingleMovieRecord({ ...curM, priority: nextP, meta: nextMeta }, { clearFields: nextP ? [] : ['priority'] });
         renderActiveTab();
-        showToast(nextP ? '★ Marcada como Próxima' : 'Quitada de Próximas', 'neutral');
+        showToast(nextP ? 'Marcada como Próxima' : 'Quitada de Próximas', 'neutral');
         renderDetailContent();
       } else if (act === 'tv-next-ep' || act === 'tv-prev-ep' || act === 'tv-next-season') {
         const curS = Math.max(1, Number(curM.meta?.season || 1));
@@ -1370,17 +1396,17 @@ function openRewatchModal(movieId) {
 
     openModal({
       title: `Rewatch · ${m.title}`,
-      subtitle: `Se guarda el visionado anterior (${formatDisplayDate(m.dateWatched)} · ★ ${fmtScore(prevAvg)})`,
+      subtitle: `Se guarda el visionado anterior (${formatDisplayDate(m.dateWatched)} · ${fmtScore(prevAvg)})`,
       bodyHtml: `
         <div class="space-y-3">
           <div class="p-3 rounded-xl bg-surfaceAlt border flex items-center justify-between gap-2 text-xs">
             <div>
               <div class="font-bold text-ink">Nueva media</div>
-              <div class="font-mono-num text-[10.5px] text-inkMuted">Antes: ★ ${fmtScore(prevAvg)}</div>
+              <div class="font-mono-num text-[10.5px] text-inkMuted">Antes: ${fmtScore(prevAvg)}</div>
             </div>
             <div class="flex items-center gap-2">
               ${delta !== null && delta !== 0 ? `<span class="font-mono-num text-xs font-extrabold ${delta > 0 ? 'text-emerald' : 'text-crimson'}">${delta > 0 ? `+${delta.toFixed(1)}` : delta.toFixed(1)}</span>` : ''}
-              <span id="rw-avg-badge" class="score-badge ${getScoreBadgeClass(curAvg)}"><span class="star-glyph">★</span> ${fmtScore(curAvg)}</span>
+              <span id="rw-avg-badge" class="score-badge ${getScoreBadgeClass(curAvg)}">${starSvg('star-ico')} ${fmtScore(curAvg)}</span>
             </div>
           </div>
 
@@ -1466,7 +1492,7 @@ function openRewatchModal(movieId) {
         const aNow = computeAverageRating(newSebas, newRaquel);
         if (bEl) {
           bEl.className = `score-badge ${getScoreBadgeClass(aNow)}`;
-          bEl.innerHTML = `<span class="star-glyph">★</span> ${fmtScore(aNow)}`;
+          bEl.innerHTML = `${starSvg('star-ico')} ${fmtScore(aNow)}`;
         }
       });
     });
@@ -1543,7 +1569,7 @@ function openSagaDetailModal(collectionId, collectionName = 'Saga') {
 
     openModal({
       title: cleanSagaName(colData?.name || collectionName),
-      subtitle: `${seenCount} de ${totalParts} vistas${avgSaga !== null ? ` · Media ★ ${avgSaga.toFixed(2)}` : ''}`,
+      subtitle: `${seenCount} de ${totalParts} vistas${avgSaga !== null ? ` · Media ${avgSaga.toFixed(2)}` : ''}`,
       bodyHtml: `
         <div class="space-y-3">
           <div class="hero-cinema p-4 space-y-2.5">
@@ -1553,7 +1579,7 @@ function openSagaDetailModal(collectionId, collectionName = 'Saga') {
                 <div class="font-mono-num text-[9.5px] font-bold uppercase tracking-widest text-amber-300">Progreso de saga</div>
                 <div class="font-display text-lg font-extrabold text-white mt-0.5">${seenCount} / ${totalParts} entregas</div>
               </div>
-              ${avgSaga !== null ? `<span class="score-badge is-50"><span class="star-glyph">★</span> ${avgSaga.toFixed(2)}</span>` : ''}
+              ${avgSaga !== null ? `<span class="score-badge is-50">${starSvg('star-ico')} ${avgSaga.toFixed(2)}</span>` : ''}
             </div>
             <div class="score-bar-track relative z-10" style="height:8px; background:rgba(255,255,255,0.16);">
               <div class="score-bar-fill" style="width:${pct}%; background:linear-gradient(90deg,#F59E0B,#34D399);"></div>
@@ -1584,7 +1610,7 @@ function openSagaDetailModal(collectionId, collectionName = 'Saga') {
                   </div>
                   ${isW ? `
                     <button type="button" data-saga-open="${esc(lm.id)}" class="btn-tap score-badge ${vs.isHiddenForMe ? 'is-high' : getScoreBadgeClass(lm.ratingAvg)} shrink-0">
-                      ${vs.isHiddenForMe ? '🔒 Votar' : `★ ${fmtScore(lm.ratingAvg)}`}
+                      ${vs.isHiddenForMe ? `${UI_ICONS.lock} Votar` : `${starSvg('star-ico')} ${fmtScore(lm.ratingAvg)}`}
                     </button>
                   ` : (isWL ? `
                     <button type="button" data-saga-open="${esc(lm.id)}" class="btn-tap status-pill is-watchlist shrink-0">En Por ver</button>

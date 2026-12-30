@@ -128,7 +128,7 @@ function openRouletteModal() {
             <div class="flex flex-wrap gap-1.5">
               ${hasPriority ? `
                 <button type="button" data-rl="toggle-priority" class="btn-tap chip-pill is-gold ${rouletteState.onlyPriority ? 'is-active' : ''}">
-                  ★ Solo Próximas
+                  ${starSvg('star-ico')}<span>Solo Próximas</span>
                 </button>
               ` : ''}
               ${hasTvWatchlist ? `

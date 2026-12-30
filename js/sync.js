@@ -202,7 +202,7 @@ async function syncFromSheets({ silent = false } = {}) {
 
     if (newlyRevealed > 0) {
       launchCelebrationSparkles();
-      showToast(`★ ¡${newlyRevealed === 1 ? 'Una película acaba de revelarse' : `${newlyRevealed} películas reveladas`}!`, 'gold');
+      showToast(`¡${newlyRevealed === 1 ? 'Una película acaba de revelarse' : `${newlyRevealed} películas reveladas`}!`, 'gold');
     } else if (newlyNeedsMyVote > 0) {
       showToast(`🔒 ${newlyNeedsMyVote === 1 ? 'Hay 1 película esperando tu nota' : `Hay ${newlyNeedsMyVote} películas esperando tu nota`}`, 'gold');
     } else if (flushStats.uploaded > 0 || flushStats.deleted > 0) {
@@ -663,22 +663,20 @@ function openSyncSettingsModal() {
 
 function openPatchNotesModal() {
   openModal({
-    title: 'Filmoteca v1.8',
-    subtitle: 'Fluidez sin parpadeos, Polémicas VS, Histograma perfecto y Colores invertidos',
+    title: 'Filmoteca v1.9',
+    subtitle: 'Estudio Cine · Nueva Consola de Nota, Estrella Redondeada y Paleta por Género',
     bodyHtml: `
       <div class="space-y-3 text-xs leading-relaxed">
         <div class="hero-cinema p-4">
           <div class="hero-top-rail"></div>
-          <div class="font-mono-num text-[10px] font-bold uppercase tracking-widest text-amber-300">Fluidez & Detalle v1.8</div>
-          <div class="font-display text-base font-extrabold text-white mt-1">Cero parpadeos y gráficas con precisión milimétrica</div>
-          <p class="text-[11px] text-white/75 mt-1">Actualización 100 % visual y de rendimiento (sin tocar Apps Script).</p>
+          <div class="font-mono-num text-[10px] font-bold uppercase tracking-widest text-amber-300">Edición Estudio v1.9</div>
+          <div class="font-display text-base font-extrabold text-white mt-1">Puntuar como nunca y estética unificada al píxel</div>
+          <p class="text-[11px] text-white/75 mt-1">Sin cambios en Google Apps Script: actualiza solo GitHub y recarga.</p>
         </div>
         <div class="card-pro p-3.5 space-y-2.5">
-          <div><strong>Cero parpadeos al tocar botones:</strong> las pestañas internas de Stats, los filtros de Cartelera/Diario, el acordeón del Diario, las estrellas de Registrar y el botón <code>+1 ep</code> ahora actualizan solo su bloque sin redibujar toda la pantalla.</div>
-          <div><strong>Colores invertidos automáticamente:</strong> ahora <strong>Raquel es azul</strong> y <strong>Sebas es carmesí</strong> en toda la app, gráficas y Wrapped PNG.</div>
-          <div><strong>Mayores Polémicas rediseñado:</strong> escala enfrentada 0–5 con puente degradado entre las dos notas y quién defendió más la película.</div>
-          <div><strong>Distribución de notas perfeccionada:</strong> cada número corona directamente su propia columna sobre un eje base limpio, sin solaparse con las guías.</div>
-          <div><strong>Géneros interactivos:</strong> toca cualquier género en Stats para ver exactamente qué películas incluye y su nota media.</div>
+          <div><strong>Estrella redondeada unificada:</strong> desaparece la estrella fina/puntiaguda de toda la app; cada insignia, género, ficha, selector de 0.5 y Wrapped PNG comparte ahora la misma estrella redondeada y suave del 5.0.</div>
+          <div><strong>Registrar completamente rediseñado:</strong> escenario superior oscuro que se transforma con el fotograma de la película, consola de puntuación escultórica con veredicto en vivo, rail de precisión graduado 0–5 y estantería inferior de acceso rápido para puntuar de Por ver en 1 toque.</div>
+          <div><strong>Color editorial por género:</strong> paleta joya apagada y coherente para cada género en Stats, Cartelera y fichas, haciendo la lectura mucho más intuitiva sin romper la estética elegante.</div>
         </div>
       </div>
     `,

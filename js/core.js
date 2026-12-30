@@ -1,7 +1,7 @@
 // =========================================================================
 // FILMOTECA v1.2 — MÓDULO CORE (ESTADO, PERFIL POR MÓVIL, VOTO OCULTO, MEDIAS ESTRELLAS)
 // =========================================================================
-const APP_VERSION = 'v1.8';
+const APP_VERSION = 'v1.9';
 const GOOGLE_SHEETS_API_URL = 'PEGA_AQUI_TU_URL_EXEC';
 
 const KEYS = {
@@ -23,14 +23,88 @@ const DEFAULT_PROFILES = {
 };
 
 
+const STAR_PATH_FULL = 'M 11.38 3.91 Q 12.00 2.60 12.62 3.91 L 14.30 7.42 Q 14.79 8.46 15.93 8.61 L 19.79 9.11 Q 21.23 9.30 20.17 10.30 L 17.35 12.98 Q 16.52 13.77 16.73 14.90 L 17.44 18.72 Q 17.70 20.15 16.43 19.46 L 13.01 17.60 Q 12.00 17.05 10.99 17.60 L 7.57 19.46 Q 6.30 20.15 6.56 18.72 L 7.27 14.90 Q 7.48 13.77 6.65 12.98 L 3.83 10.30 Q 2.77 9.30 4.21 9.11 L 8.07 8.61 Q 9.21 8.46 9.70 7.42 Z';
+const STAR_PATH_HALF = 'M 12.00 3.26 L 12.00 17.33 Q 11.50 17.33 10.99 17.60 L 7.57 19.46 Q 6.30 20.15 6.56 18.72 L 7.27 14.90 Q 7.48 13.77 6.65 12.98 L 3.83 10.30 Q 2.77 9.30 4.21 9.11 L 8.07 8.61 Q 9.21 8.46 9.70 7.42 L 11.38 3.91 Q 11.69 3.26 12.00 3.26 Z';
+
+function starSvg(cls = 'star-ico') {
+  return `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${STAR_PATH_FULL}" fill="currentColor"/></svg>`;
+}
+
+function starOutlineSvg(cls = 'star-ico') {
+  return `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${STAR_PATH_FULL}" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg>`;
+}
+
 const UI_ICONS = {
   film: '<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="19" height="16" rx="2.5"/><path d="M7 4v16M17 4v16M2.5 9.5h4.5M2.5 14.5h4.5M17 9.5h4.5M17 14.5h4.5"/></svg>',
   tv: '<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6.5" width="19" height="13.5" rx="2.5"/><path d="m8.5 3 3.5 3.5L15.5 3"/></svg>',
-  calendar: '<svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="16.5" rx="2.5"/><path d="M16 2.5v4M8 2.5v4M3 10h18"/></svg>',
+  calendar: '<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="16.5" rx="2.5"/><path d="M16 2.5v4M8 2.5v4M3 10h18"/></svg>',
+  calendarSm: '<svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="16.5" rx="2.5"/><path d="M16 2.5v4M8 2.5v4M3 10h18"/></svg>',
   wrapped: '<svg class="w-[18px] h-[18px] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8.5 8.5h7M8.5 12h4.5"/><path d="m14.5 14.5 1 2 2 1-2 1-1 2-1-2-2-1 2-1 1-2Z" fill="currentColor" stroke="none"/></svg>',
   swords: '<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4.5 19.5 9.5M4 20l6-6M19 4l-9 9M9.5 14.5l5 5M4 4l6 6"/></svg>',
   sortVert: '<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 15 5 5 5-5M7 9l5-5 5 5"/></svg>',
+  lock: '<svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg>',
+  eye: '<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.8-6.5 10-6.5S22 12 22 12s-3.8 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="2.7"/></svg>',
+  bookmark: '<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 4h11a1.5 1.5 0 0 1 1.5 1.5V20l-7-4-7 4V5.5A1.5 1.5 0 0 1 6.5 4Z"/></svg>',
+  pin: '<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6.5-5.2-6.5-11a6.5 6.5 0 1 1 13 0c0 5.8-6.5 11-6.5 11Z"/><circle cx="12" cy="10" r="2.3"/></svg>',
+  user: '<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.8"/><path d="M4.8 19.5a7.2 7.2 0 0 1 14.4 0"/></svg>',
+  note: '<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5.5A2.5 2.5 0 0 1 7.5 3h9A2.5 2.5 0 0 1 19 5.5v13a2.5 2.5 0 0 1-2.5 2.5h-9A2.5 2.5 0 0 1 5 18.5v-13Z"/><path d="M8.5 8.5h7M8.5 12.5h7M8.5 16.5h4"/></svg>',
+  play: '<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="currentColor"><path d="M7.5 5.2c0-1.1 1.2-1.8 2.2-1.2l9.7 6.3c.9.6.9 1.9 0 2.5l-9.7 6.3c-1 .6-2.2-.1-2.2-1.2V5.2Z"/></svg>',
+  x: '<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>',
 };
+
+// Paleta editorial curada (tonos joya apagados, elegantes y legibles en claro y oscuro)
+const GENRE_COLORS = {
+  'familia':           { hex: '#D97706', rgb: '217, 119, 6' },
+  'aventura':          { hex: '#0D9488', rgb: '13, 148, 136' },
+  'animacion':         { hex: '#7C3AED', rgb: '124, 58, 237' },
+  'comedia':           { hex: '#EA580C', rgb: '234, 88, 12' },
+  'fantasia':          { hex: '#9333EA', rgb: '147, 51, 234' },
+  'romance':           { hex: '#E11D48', rgb: '225, 29, 72' },
+  'accion':            { hex: '#DC2626', rgb: '220, 38, 38' },
+  'ciencia ficcion':   { hex: '#0284C7', rgb: '2, 132, 199' },
+  'sci-fi y fantasia': { hex: '#0284C7', rgb: '2, 132, 199' },
+  'drama':             { hex: '#475569', rgb: '71, 85, 105' },
+  'suspense':          { hex: '#4338CA', rgb: '67, 56, 202' },
+  'misterio':          { hex: '#4F46E5', rgb: '79, 70, 229' },
+  'terror':            { hex: '#991B1B', rgb: '153, 27, 27' },
+  'crimen':            { hex: '#6D28D9', rgb: '109, 40, 217' },
+  'historia':          { hex: '#92400E', rgb: '146, 64, 14' },
+  'belica':            { hex: '#78350F', rgb: '120, 53, 15' },
+  'western':           { hex: '#B45309', rgb: '180, 83, 9' },
+  'musica':            { hex: '#DB2777', rgb: '219, 39, 119' },
+  'documental':        { hex: '#059669', rgb: '5, 150, 105' },
+  'accion y aventura': { hex: '#0F766E', rgb: '15, 118, 110' },
+  'infantil':          { hex: '#CA8A04', rgb: '202, 138, 4' },
+  'pelicula de tv':    { hex: '#64748B', rgb: '100, 116, 139' },
+  'tv':                { hex: '#64748B', rgb: '100, 116, 139' },
+};
+
+const GENRE_FALLBACK_PAL = [
+  { hex: '#0D9488', rgb: '13, 148, 136' },
+  { hex: '#7C3AED', rgb: '124, 58, 237' },
+  { hex: '#D97706', rgb: '217, 119, 6' },
+  { hex: '#0284C7', rgb: '2, 132, 199' },
+  { hex: '#E11D48', rgb: '225, 29, 72' },
+  { hex: '#059669', rgb: '5, 150, 105' },
+];
+
+function getGenreColor(genreName) {
+  const key = normStr(genreName);
+  if (GENRE_COLORS[key]) return GENRE_COLORS[key];
+  return GENRE_FALLBACK_PAL[hashIdx(key, GENRE_FALLBACK_PAL.length)];
+}
+
+function getScoreVerdict(val) {
+  const n = clampRating(val);
+  if (n === null) return { label: 'Toca estrellas o desliza', tone: 'muted' };
+  if (n >= 4.95) return { label: 'Obra maestra', tone: 'gold' };
+  if (n >= 4.5)  return { label: 'Imprescindible', tone: 'gold' };
+  if (n >= 4.0)  return { label: 'Muy buena', tone: 'high' };
+  if (n >= 3.4)  return { label: 'Buena', tone: 'mid' };
+  if (n >= 2.7)  return { label: 'Entretenida', tone: 'mid' };
+  if (n >= 1.8)  return { label: 'Floja', tone: 'low' };
+  return { label: 'Para olvidar', tone: 'low' };
+}
 
 const PLACE_PRESETS = ['Casa', 'Cine', 'Videollamada', 'Viaje'];
 
@@ -324,10 +398,7 @@ function openDeviceUserModal() {
 // =========================================================================
 // ESTRELLAS INTERACTIVAS DE 0.5 EN 0.5 (SVG PURO SIN CONFLICTOS EN SAFARI)
 // =========================================================================
-const STAR_PATH_FULL = 'M12 2.2 L14.95 8.18 L21.55 9.14 L16.77 13.79 L17.9 20.36 L12 17.26 L6.1 20.36 L7.23 13.79 L2.45 9.14 L9.05 8.18 Z';
-const STAR_PATH_HALF = 'M12 2.2 L9.05 8.18 L2.45 9.14 L7.23 13.79 L6.1 20.36 L12 17.26 Z';
-
-function renderHalfStarPickerHtml(personKey, scoreVal, colorHex, actionName = 'set-score') {
+function renderHalfStarPickerHtml(personKey, scoreVal, colorHex, actionName = 'set-score', sizeCls = 'w-8 h-8') {
   const hasVal = scoreVal !== null && scoreVal !== undefined;
   const val = hasVal ? Number(scoreVal) : 0;
 
@@ -339,9 +410,9 @@ function renderHalfStarPickerHtml(personKey, scoreVal, colorHex, actionName = 's
     const fullVal = star.toFixed(1);
 
     return `
-      <div class="half-star-slot">
-        <svg class="w-7 h-7 pointer-events-none" viewBox="0 0 24 24" aria-hidden="true">
-          <path d="${STAR_PATH_FULL}" fill="rgba(130, 130, 140, 0.24)" />
+      <div class="half-star-slot ${isFull || isHalf ? 'is-lit' : ''}" style="--star-glow:${colorHex};">
+        <svg class="${sizeCls} pointer-events-none" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="${STAR_PATH_FULL}" fill="rgba(130, 130, 145, 0.22)" />
           ${isFull ? `<path d="${STAR_PATH_FULL}" fill="${colorHex}" />` : ''}
           ${isHalf ? `<path d="${STAR_PATH_HALF}" fill="${colorHex}" />` : ''}
         </svg>
