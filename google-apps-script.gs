@@ -1,5 +1,5 @@
 // =========================================================================
-// FILMOTECA — GOOGLE APPS SCRIPT v1.5 (FUSIÓN + TMDB SAGAS + REWATCH + SERIES)
+// FILMOTECA — GOOGLE APPS SCRIPT v2.0 (FUSIÓN + TMDB DESCUBRIR + SAGAS + SERIES)
 // =========================================================================
 // v1.4:
 // - Puente TMDB ampliado con /search/multi (películas + series/anime),
@@ -344,6 +344,62 @@ function handleTmdbCollection(collectionId) {
   };
 }
 
+function handleTmdbDiscover(mode, genresCsv, seedId, pageNum) {
+  var m = String(mode || "trending").toLowerCase();
+  var page = Math.max(1, Math.min(10, Number(pageNum) || 1));
+  var seen = {};
+  var out = [];
+
+  var pushItems = function(arr) {
+    if (!Array.isArray(arr)) return;
+    arr.forEach(function(it) {
+      if (!it || !it.id || seen[it.id]) return;
+      seen[it.id] = true;
+      out.push(mapTmdbSearchItem(it, "movie"));
+    });
+  };
+
+  if (m === "now_playing") {
+    var np = tmdbFetchJson("/movie/now_playing", { region: "ES", page: page });
+    pushItems(np.results);
+    return out.slice(0, 18);
+  }
+
+  if (m === "for_you") {
+    var sid = Number(seedId) || 0;
+    if (sid > 0) {
+      try {
+        var recs = tmdbFetchJson("/movie/" + sid + "/recommendations", { page: 1 });
+        pushItems((recs.results || []).slice(0, 10));
+      } catch (e) {}
+    }
+    var discParams = {
+      include_adult: "false",
+      include_video: "false",
+      sort_by: "popularity.desc",
+      "vote_average.gte": "7.0",
+      "vote_count.gte": "200",
+      page: page
+    };
+    if (genresCsv) discParams.with_genres = String(genresCsv);
+    try {
+      var disc = tmdbFetchJson("/discover/movie", discParams);
+      pushItems(disc.results);
+    } catch (e2) {}
+    if (out.length === 0) {
+      var fb = tmdbFetchJson("/trending/movie/week", { page: 1 });
+      pushItems(fb.results);
+    }
+    return out.slice(0, 20);
+  }
+
+  // Default: trending
+  var tr = tmdbFetchJson("/trending/movie/week", { page: page });
+  pushItems(tr.results);
+  return out.slice(0, 18);
+}
+
+
 
 // =========================================================================
 // GET: Leer películas o consultar TMDB
@@ -366,6 +422,9 @@ function doGet(e) {
     if (action === "tmdb_collection") {
       return jsonOut({ ok: true, collection: handleTmdbCollection(p.collectionId) });
     }
+    if (action === "tmdb_discover") {
+      return jsonOut({ ok: true, version: 2.0, results: handleTmdbDiscover(p.mode || "trending", p.genres || "", p.seedId || "", p.page || 1) });
+    }
 
     var ss = SpreadsheetApp.getActiveSpreadsheet();
     var sh = ensureSheet(ss, SHEET_MOVIES, MOVIE_HEADERS);
@@ -374,7 +433,7 @@ function doGet(e) {
 
     return jsonOut({
       ok: true,
-      version: 1.5,
+      version: 2.0,
       tmdbEnabled: Boolean(TMDB_API_KEY),
       rows: rows
     });
@@ -629,7 +688,7 @@ function doPost(e) {
       var kept = existing.filter(function(r) { return String(r[0]).trim() !== targetId; });
       writeFullRowsMatrix(sh, kept);
       rebuildSummarySheet(ss, kept);
-      return jsonOut({ ok: true, version: 1.5, deletedId: targetId, total: kept.length });
+      return jsonOut({ ok: true, version: 2.0, deletedId: targetId, total: kept.length });
     }
 
     if (action === "batchUpsert") {
@@ -648,7 +707,7 @@ function doPost(e) {
 
       writeFullRowsMatrix(sh, working);
       rebuildSummarySheet(ss, working);
-      return jsonOut({ ok: true, version: 1.5, batchSaved: true, count: list.length, total: working.length });
+      return jsonOut({ ok: true, version: 2.0, batchSaved: true, count: list.length, total: working.length });
     }
 
     var m = body.movie || {};
@@ -674,7 +733,7 @@ function doPost(e) {
     rebuildSummarySheet(ss, existing);
     return jsonOut({
       ok: true,
-      version: 1.5,
+      version: 2.0,
       id: String(finalRow[0]),
       total: existing.length,
       mergedWithRemote: mergedOtherVote,
