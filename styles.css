@@ -786,10 +786,15 @@ html.dark .status-pill.is-watching {
 }
 
 .score-badge.is-upcoming-badge {
-  background: rgba(14, 116, 144, 0.88) !important;
-  color: #ECFEFF !important;
-  border-color: rgba(103, 232, 249, 0.45) !important;
-  font-size: 10.5px;
+  background: linear-gradient(135deg, rgba(16, 11, 14, 0.84) 0%, rgba(42, 18, 28, 0.82) 100%) !important;
+  color: #FEF3C7 !important;
+  border-color: rgba(253, 224, 71, 0.42) !important;
+  box-shadow: 0 4px 12px -4px rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  gap: 0.3rem;
 }
 
 .provider-pill {
@@ -820,6 +825,7 @@ html.dark .status-pill.is-watching {
 .snap-x-strip {
   scroll-snap-type: x mandatory;
   -webkit-overflow-scrolling: touch;
+  align-items: flex-start;
 }
 .snap-start { scroll-snap-align: start; }
 .shadow-soft { box-shadow: 0 4px 12px -4px rgba(0, 0, 0, 0.24); }
@@ -980,7 +986,14 @@ html.dark .ht-dot.is-world {
 html.dark .ht-dot.is-yours { border-color: #0F1315; }
 
 /* Hall of Fame — Estantería dorada de pósteres 5.0 */
-.hof-poster-card { width: 88px; }
+.hof-poster-card {
+  width: 90px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  vertical-align: top;
+}
 .hof-poster-box {
   position: relative; width: 100%; aspect-ratio: 2 / 3;
   border-radius: 13px; overflow: hidden; background: #141215;
@@ -1014,3 +1027,152 @@ html.dark .ht-dot.is-yours { border-color: #0F1315; }
 .border-white\/20 { border-color: rgba(255, 255, 255, 0.20); }
 .gap-3\.5 { gap: 0.875rem; }
 .space-y-0\.5 > :not([hidden]) ~ :not([hidden]) { margin-top: 0.125rem; }
+
+
+/* ==================== V1.7: ACABADO DE ESTUDIO ==================== */
+.text-\[15px\] { font-size: 15px; }
+.w-\[18px\] { width: 18px; } .h-\[18px\] { height: 18px; }
+.mx-auto { margin-left: auto; margin-right: auto; }
+.gap-2\.5 { gap: 0.625rem; }
+
+/* Emerald delta badge (harmonized with Hot Takes +) */
+.score-badge.is-emerald {
+  background: rgba(5, 150, 105, 0.13);
+  color: #047857;
+  border: 1px solid rgba(5, 150, 105, 0.28);
+}
+html.dark .score-badge.is-emerald {
+  background: rgba(52, 211, 153, 0.16);
+  color: #6EE7B7;
+  border-color: rgba(52, 211, 153, 0.34);
+}
+
+/* Botón icono compacto de Wrapped en Hero de Afinidad */
+.hero-wrapped-icon-btn {
+  width: 38px; height: 38px;
+  border-radius: 13px;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.26) 0%, rgba(217, 119, 6, 0.18) 100%);
+  border: 1px solid rgba(253, 224, 71, 0.42);
+  color: #FEF3C7;
+  box-shadow: 0 6px 16px -6px rgba(217, 119, 6, 0.55);
+}
+.hero-wrapped-icon-btn:hover {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.40) 0%, rgba(217, 119, 6, 0.30) 100%);
+}
+
+/* Vosotros vs el Mundo: Padded track so 0.0 sits at 0% and 5.0 sits at 100% cleanly */
+.ht-track-wrap { padding: 0 6px; }
+.ht-tick {
+  position: absolute; top: 1px; bottom: 1px; width: 1px;
+  background: rgba(15, 23, 28, 0.14);
+  pointer-events: none;
+}
+html.dark .ht-tick { background: rgba(255, 255, 255, 0.18); }
+
+/* Estudios, Directores y Reparto: Tarjetas con abanico real de minipósteres */
+.entity-showcase-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 0.65rem;
+  padding: 0.55rem 0.7rem;
+  border-radius: 16px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  transition: border-color 0.16s ease, transform 0.13s ease;
+}
+.entity-showcase-row:hover { border-color: rgba(225, 29, 72, 0.30); }
+.entity-rank-chip {
+  font-family: var(--font-mono); font-size: 10px; font-weight: 800;
+  color: var(--ink-muted); min-width: 18px; text-align: center; flex-shrink: 0;
+}
+.entity-rank-chip.is-top { color: var(--gold); }
+.entity-poster-stack {
+  display: inline-flex; align-items: center; flex-shrink: 0;
+  padding-right: 4px;
+}
+.entity-mini-poster {
+  width: 24px; aspect-ratio: 2 / 3;
+  border-radius: 6px; overflow: hidden;
+  background: #141215;
+  border: 1.5px solid var(--surface);
+  box-shadow: 0 3px 8px -2px rgba(0, 0, 0, 0.35);
+  margin-left: -10px;
+}
+.entity-mini-poster:first-child { margin-left: 0; }
+.entity-poster-stack.is-single .entity-mini-poster { width: 28px; }
+
+/* Distribución de Notas: Histograma vertical pareado */
+.hist-stage {
+  position: relative;
+  padding-top: 0.25rem;
+}
+.hist-gridlines {
+  position: absolute; left: 0; right: 0; top: 18px; bottom: 24px;
+  display: flex; flex-direction: column; justify-content: space-between;
+  pointer-events: none;
+}
+.hist-gridlines span {
+  display: block; width: 100%; height: 1px;
+  border-bottom: 1px dashed var(--border);
+}
+.hist-cols {
+  position: relative; z-index: 1;
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.45rem;
+}
+.hist-group {
+  display: flex; flex-direction: column; align-items: center; gap: 0.42rem;
+}
+.hist-bars-pair {
+  display: flex; align-items: flex-end; justify-content: center; gap: 4px;
+  width: 100%; height: 112px;
+}
+.hist-bar-col {
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+  height: 100%; width: 16px; gap: 3px;
+}
+.hist-val {
+  font-family: var(--font-mono); font-size: 9.5px; font-weight: 700; line-height: 1;
+}
+.hist-val.is-peak { font-weight: 800; font-size: 10px; }
+.hist-bar-wrap {
+  width: 100%; height: 92px;
+  display: flex; align-items: flex-end;
+}
+.hist-bar {
+  width: 100%; border-radius: 6px 6px 2px 2px;
+  transition: height 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.hist-bar.is-sebas {
+  background: linear-gradient(180deg, #38BDF8 0%, #0284C7 100%);
+}
+.hist-bar.is-raquel {
+  background: linear-gradient(180deg, #FB7185 0%, #BE123C 100%);
+}
+.hist-bar.is-sebas.is-peak { box-shadow: 0 4px 12px -2px rgba(2, 132, 199, 0.50); }
+.hist-bar.is-raquel.is-peak { box-shadow: 0 4px 12px -2px rgba(225, 29, 72, 0.50); }
+.hist-label {
+  font-family: var(--font-mono); font-size: 9.5px; font-weight: 700;
+  color: var(--ink-muted); letter-spacing: -0.02em; white-space: nowrap;
+}
+
+/* Géneros más vistos: Filas con relleno proporcional sutil */
+.genre-meter-row {
+  position: relative; overflow: hidden;
+  border-radius: 13px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+}
+.genre-meter-fill {
+  position: absolute; top: 0; bottom: 0; left: 0;
+  background: linear-gradient(90deg, rgba(159, 18, 57, 0.14) 0%, rgba(225, 29, 72, 0.06) 100%);
+  border-radius: 12px;
+}
+.genre-meter-fill.is-top {
+  background: linear-gradient(90deg, rgba(217, 119, 6, 0.22) 0%, rgba(245, 158, 11, 0.08) 100%);
+}
+html.dark .genre-meter-fill {
+  background: linear-gradient(90deg, rgba(225, 29, 72, 0.24) 0%, rgba(225, 29, 72, 0.08) 100%);
+}
+html.dark .genre-meter-fill.is-top {
+  background: linear-gradient(90deg, rgba(245, 158, 11, 0.28) 0%, rgba(245, 158, 11, 0.08) 100%);
+}
