@@ -663,21 +663,21 @@ function openSyncSettingsModal() {
 
 function openPatchNotesModal() {
   openModal({
-    title: 'Filmoteca v1.6',
-    subtitle: 'Rediseño Cinematográfico · UI de otro nivel',
+    title: 'Filmoteca v1.7',
+    subtitle: 'Acabado de Estudio · Wrapped Visual HD y Gráficos de Cine',
     bodyHtml: `
       <div class="space-y-3 text-xs leading-relaxed">
         <div class="hero-cinema p-4">
           <div class="hero-top-rail"></div>
-          <div class="font-mono-num text-[10px] font-bold uppercase tracking-widest text-amber-300">Rediseño Visual v1.6</div>
-          <div class="font-display text-base font-extrabold text-white mt-1">Estética de cine, cero cortes y máxima fluidez</div>
-          <p class="text-[11px] text-white/75 mt-1">Mismo motor v1.5 sin tocar Google Apps Script, con salto completo de diseño.</p>
+          <div class="font-mono-num text-[10px] font-bold uppercase tracking-widest text-amber-300">Acabado de Estudio v1.7</div>
+          <div class="font-display text-base font-extrabold text-white mt-1">Cada gráfica y tarjeta al nivel de una app de cine</div>
+          <p class="text-[11px] text-white/75 mt-1">Sin cambios en Google Apps Script: actualiza solo GitHub y recarga.</p>
         </div>
         <div class="card-pro p-3.5 space-y-2.5">
-          <div><strong>Sagas en carrusel cinematográfico:</strong> nombres limpios sin "- Colección", tarjetas visuales deslizables con nota dorada y vista completa en cuadrícula de todas tus sagas.</div>
-          <div><strong>Vosotros vs el Mundo rediseñado:</strong> selector de pestañas con minipósteres y escala visual 0–5 que muestra el salto exacto frente a TMDB.</div>
-          <div><strong>Podio Top 10 y Hall of Fame:</strong> #1 destacado con arte de fondo, podio #2/#3, estantería dorada de pósteres 5.0 y anillo radial de afinidad.</div>
-          <div><strong>Cartelera y Registrar depurados:</strong> tira horizontal compacta para "Viendo ahora", cero textos cortados en iPhone, previsualización cinematográfica al buscar y badge de perfil corregido al arrancar.</div>
+          <div><strong>Wrapped PNG totalmente rediseñado:</strong> ahora usa la portada real de vuestra #1 en cabecera, los 5 pósteres reales del Top 5, anillo radial de afinidad y tarjetas visuales de Polémica y Hot Take.</div>
+          <div><strong>Estudios, Directores y Reparto:</strong> tarjetas con abanico real de minipósteres solapados y media dorada.</div>
+          <div><strong>Distribución de notas vertical:</strong> histograma comparado de barras verticales (estilo Letterboxd en pareja) con pico destacado.</div>
+          <div><strong>Precisión y limpieza total:</strong> escala 0–5 exacta en <em>Vosotros vs el Mundo</em> (5.0 llega al 100 %), Hall of Fame alineado al píxel, Afinidad sin recortes con icono de Wrapped, <em>Viendo ahora</em> debajo de las pestañas y badge de estreno en cristal obsidiana.</div>
         </div>
       </div>
     `,

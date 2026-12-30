@@ -1,7 +1,7 @@
 // =========================================================================
 // FILMOTECA v1.2 — MÓDULO CORE (ESTADO, PERFIL POR MÓVIL, VOTO OCULTO, MEDIAS ESTRELLAS)
 // =========================================================================
-const APP_VERSION = 'v1.6';
+const APP_VERSION = 'v1.7';
 const GOOGLE_SHEETS_API_URL = 'PEGA_AQUI_TU_URL_EXEC';
 
 const KEYS = {
@@ -19,6 +19,16 @@ const KEYS = {
 const DEFAULT_PROFILES = {
   sebas:  { key: 'sebas',  name: 'Sebas',  initials: 'SE', color: '#0284C7', colorDark: '#38BDF8' },
   raquel: { key: 'raquel', name: 'Raquel', initials: 'RA', color: '#E11D48', colorDark: '#FB7185' },
+};
+
+
+const UI_ICONS = {
+  film: '<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="19" height="16" rx="2.5"/><path d="M7 4v16M17 4v16M2.5 9.5h4.5M2.5 14.5h4.5M17 9.5h4.5M17 14.5h4.5"/></svg>',
+  tv: '<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6.5" width="19" height="13.5" rx="2.5"/><path d="m8.5 3 3.5 3.5L15.5 3"/></svg>',
+  calendar: '<svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="16.5" rx="2.5"/><path d="M16 2.5v4M8 2.5v4M3 10h18"/></svg>',
+  wrapped: '<svg class="w-[18px] h-[18px] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8.5 8.5h7M8.5 12h4.5"/><path d="m14.5 14.5 1 2 2 1-2 1-1 2-1-2-2-1 2-1 1-2Z" fill="currentColor" stroke="none"/></svg>',
+  swords: '<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4.5 19.5 9.5M4 20l6-6M19 4l-9 9M9.5 14.5l5 5M4 4l6 6"/></svg>',
+  sortVert: '<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 15 5 5 5-5M7 9l5-5 5 5"/></svg>',
 };
 
 const PLACE_PRESETS = ['Casa', 'Cine', 'Videollamada', 'Viaje'];
@@ -545,10 +555,10 @@ function getUpcomingCountdownLabel(m) {
   const t1 = Date.UTC(relParts[0], relParts[1] - 1, relParts[2]);
   const days = Math.round((t1 - t0) / 86400000);
   if (days <= 0) return '';
-  if (days === 1) return 'Estreno mañana';
-  if (days <= 60) return `En ${days} días`;
-  const mo = MONTHS_SHORT_ES[(relParts[1] || 1) - 1] || '';
-  return `Estreno ${mo} ${relParts[0]}`;
+  if (days === 1) return 'Mañana';
+  if (days <= 60) return `En ${days}d`;
+  const mo = (MONTHS_SHORT_ES[(relParts[1] || 1) - 1] || '').toUpperCase();
+  return `${mo} ${relParts[0]}`;
 }
 
 function formatTvProgress(m) {

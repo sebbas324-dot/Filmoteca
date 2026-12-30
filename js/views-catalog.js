@@ -149,7 +149,6 @@ function renderCatalogTab() {
 
   container.innerHTML = `
     ${renderDevicePickerBannerHtml()}
-    ${renderWatchingNowStripHtml()}
 
     ${pendingMyVotes.length > 0 && tab !== 'watchlist' ? `
       <button type="button" data-action="open-movie-detail" data-id="${esc(pendingMyVotes[0].id)}"
@@ -168,10 +167,14 @@ function renderCatalogTab() {
     ${tvCount > 0 ? `
       <div class="flex items-center gap-1.5">
         <button type="button" data-cat-media="movie" class="btn-tap chip-pill ${!wantTv ? 'is-active' : ''}">
-          🎬 Pelis <span class="font-mono-num text-[10px] opacity-75">${movieCount}</span>
+          ${UI_ICONS.film}
+          <span>Pelis</span>
+          <span class="font-mono-num text-[10px] opacity-75">${movieCount}</span>
         </button>
         <button type="button" data-cat-media="tv" class="btn-tap chip-pill ${wantTv ? 'is-active' : ''}">
-          📺 Series / Anime <span class="font-mono-num text-[10px] opacity-75">${tvCount}</span>
+          ${UI_ICONS.tv}
+          <span>Series / Anime</span>
+          <span class="font-mono-num text-[10px] opacity-75">${tvCount}</span>
         </button>
       </div>
     ` : ''}
@@ -187,6 +190,8 @@ function renderCatalogTab() {
         Todas <span class="font-mono-num text-[10px] opacity-75">${mediaPool.length}</span>
       </button>
     </div>
+
+    ${renderWatchingNowStripHtml()}
 
     <div class="flex items-center gap-1.5">
       <div class="relative flex-1 min-w-0">
@@ -252,7 +257,7 @@ function renderCardTopRightBadgeHtml(m, vs) {
   }
   if (m.status === 'watchlist') {
     const upLbl = getUpcomingCountdownLabel(m);
-    if (upLbl) return `<span class="score-badge on-photo is-upcoming-badge">🗓 ${esc(upLbl)}</span>`;
+    if (upLbl) return `<span class="score-badge on-photo is-upcoming-badge">${UI_ICONS.calendar}<span>${esc(upLbl)}</span></span>`;
     if (m.priority) return `<span class="score-badge on-photo is-50">★ Próxima</span>`;
     return '';
   }
@@ -386,8 +391,9 @@ function renderCatalogGalleryCard(m) {
                 </button>
               ` : `
                 <button type="button" data-action="mark-watched" data-id="${esc(m.id)}"
-                  class="btn-tap px-2.5 py-1 rounded-lg text-[11px] font-extrabold text-white" style="background:var(--accent);">
-                  Ya la vimos →
+                  class="btn-tap px-2.5 py-1 rounded-lg text-[11px] font-extrabold ${isUpcomingRelease(m) ? 'btn-secondary-pro text-inkMuted' : 'text-white'}"
+                  style="${isUpcomingRelease(m) ? '' : 'background:var(--accent);'}">
+                  ${isUpcomingRelease(m) ? 'Marcar vista' : 'Ya la vimos →'}
                 </button>
               `}
             </div>
@@ -404,7 +410,7 @@ function renderCatalogPosterCard(m) {
   const vs = getMovieVoteState(m);
   const double5 = isW && !vs.isHiddenForMe && isDoubleFive(m);
 
-  let topBadge = `<span class="absolute top-2 left-2 status-pill is-watchlist on-photo">${m.priority ? '★ Próxima' : (isUpcomingRelease(m) ? '🗓 Estreno' : 'Por ver')}</span>`;
+  let topBadge = `<span class="absolute top-2 left-2 status-pill is-watchlist on-photo">${m.priority ? '★ Próxima' : (isUpcomingRelease(m) ? esc(getUpcomingCountdownLabel(m) || 'Estreno') : 'Por ver')}</span>`;
   let subLine = '';
   if (isWatching) {
     topBadge = `<span class="absolute top-2 right-2 score-badge on-photo is-locked-badge">${esc(formatTvProgress(m))}</span>`;
@@ -1549,7 +1555,7 @@ function openSagaDetailModal(collectionId, collectionName = 'Saga') {
                   <div class="min-w-0 flex-1">
                     <div class="font-display text-xs sm:text-sm font-extrabold text-ink truncate">${esc(lm?.title || part.title)}</div>
                     <div class="font-mono-num text-[10px] text-inkMuted mt-0.5">
-                      ${part.year || lm?.year || 'Por anunciar'}${upLbl ? ` · 🗓 ${esc(upLbl)}` : ''}
+                      ${part.year || lm?.year || 'Por anunciar'}${upLbl ? ` · Estreno ${esc(upLbl)}` : ''}
                     </div>
                   </div>
                   ${isW ? `

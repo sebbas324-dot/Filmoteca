@@ -14,11 +14,14 @@ function aggregateEntityStats(watchedList, extractorFn) {
       if (!name || seenInMovie.has(name)) return;
       seenInMovie.add(name);
       if (!map.has(name)) {
-        map.set(name, { name, count: 0, sumAvg: 0, ratedCount: 0, movieIds: [] });
+        map.set(name, { name, count: 0, sumAvg: 0, ratedCount: 0, movieIds: [], posters: [] });
       }
       const entry = map.get(name);
       entry.count += 1;
       entry.movieIds.push(m.id);
+      if (m.posterUrl && entry.posters.length < 3 && !entry.posters.includes(m.posterUrl)) {
+        entry.posters.push(m.posterUrl);
+      }
       if (usableAvg !== null) {
         entry.sumAvg += usableAvg;
         entry.ratedCount += 1;
@@ -32,6 +35,7 @@ function aggregateEntityStats(watchedList, extractorFn) {
       count: e.count,
       avg: e.ratedCount > 0 ? e.sumAvg / e.ratedCount : null,
       movieIds: e.movieIds,
+      posters: e.posters,
     }))
     .sort((a, b) => (b.count - a.count) || ((b.avg || 0) - (a.avg || 0)) || a.name.localeCompare(b.name, 'es'));
 }
@@ -460,15 +464,15 @@ function buildHotTakesCardHtml(hotTakes) {
 
   const renderSpectrumRow = (item) => {
     const m = item.movie;
-    const wPct = Math.max(4, Math.min(96, Math.round((item.world / 5) * 100)));
-    const yPct = Math.max(4, Math.min(96, Math.round((item.yours / 5) * 100)));
+    const wPct = Math.max(0, Math.min(100, (item.world / 5) * 100));
+    const yPct = Math.max(0, Math.min(100, (item.yours / 5) * 100));
     const leftPct = Math.min(wPct, yPct);
-    const spanPct = Math.max(3, Math.abs(yPct - wPct));
+    const spanPct = Math.max(1.5, Math.abs(yPct - wPct));
 
     return `
       <button type="button" data-action="open-movie-detail" data-id="${esc(m.id)}"
         class="btn-tap w-full p-2.5 rounded-2xl bg-surfaceAlt border flex items-center gap-3 text-left">
-        <div class="w-10 rounded-lg overflow-hidden shrink-0 border" style="aspect-ratio:2/3; background:#141215;">
+        <div class="w-10 rounded-lg overflow-hidden shrink-0 border shadow-soft" style="aspect-ratio:2/3; background:#141215;">
           ${m.posterUrl
             ? `<img src="${esc(m.posterUrl)}" alt="" loading="lazy" class="w-full h-full object-cover" />`
             : renderMoviePosterFallbackHtml(m, true)}
@@ -476,17 +480,23 @@ function buildHotTakesCardHtml(hotTakes) {
         <div class="min-w-0 flex-1 space-y-2">
           <div class="flex items-center justify-between gap-2">
             <div class="font-display text-xs sm:text-sm font-extrabold text-ink truncate">${esc(m.title)}</div>
-            <span class="score-badge ${isPos ? 'is-high' : 'is-low'} shrink-0">
+            <span class="score-badge ${isPos ? 'is-emerald' : 'is-low'} shrink-0">
               ${item.delta > 0 ? `+${item.delta.toFixed(1)}` : item.delta.toFixed(1)}
             </span>
           </div>
 
-          <!-- Escala comparativa visual 0–5 -->
+          <!-- Escala comparativa exacta 0.0 – 5.0 (5.0 llega al 100% real) -->
           <div class="space-y-1">
-            <div class="ht-track">
-              <div class="ht-bridge" style="left:${leftPct}%; width:${spanPct}%; background:${accentHex};"></div>
-              <span class="ht-dot is-world" style="left:${wPct}%;" title="Mundo ${item.world.toFixed(1)}"></span>
-              <span class="ht-dot is-yours" style="left:${yPct}%; background:${accentHex};" title="Vosotros ${item.yours.toFixed(1)}"></span>
+            <div class="ht-track-wrap">
+              <div class="ht-track">
+                <span class="ht-tick" style="left:20%;"></span>
+                <span class="ht-tick" style="left:40%;"></span>
+                <span class="ht-tick" style="left:60%;"></span>
+                <span class="ht-tick" style="left:80%;"></span>
+                <div class="ht-bridge" style="left:${leftPct.toFixed(2)}%; width:${spanPct.toFixed(2)}%; background:${accentHex};"></div>
+                <span class="ht-dot is-world" style="left:${wPct.toFixed(2)}%;" title="Mundo ${item.world.toFixed(1)}"></span>
+                <span class="ht-dot is-yours" style="left:${yPct.toFixed(2)}%; background:${accentHex};" title="Vosotros ${item.yours.toFixed(1)}"></span>
+              </div>
             </div>
             <div class="flex items-center justify-between font-mono-num text-[10px]">
               <span class="text-inkMuted">Mundo ${item.world.toFixed(1)}</span>
@@ -505,7 +515,7 @@ function buildHotTakesCardHtml(hotTakes) {
           <h3 class="font-display text-sm font-extrabold text-ink">Vosotros vs el Mundo</h3>
           <p class="text-[11px] text-inkMuted">Vuestros mayores saltos frente a la media global</p>
         </div>
-        <span class="font-mono-num text-[9.5px] font-bold text-inkMuted px-2 py-0.5 rounded-lg bg-surfaceAlt border shrink-0">TMDB /5</span>
+        <span class="font-mono-num text-[9.5px] font-bold text-inkMuted px-2 py-0.5 rounded-lg bg-surfaceAlt border shrink-0">0–5 TMDB</span>
       </div>
 
       ${(hasLoved && hasHarsh) ? `
@@ -537,14 +547,33 @@ function buildPeopleStudiosCardHtml(st) {
   const activeList = pTab === 'directors'
     ? st.directors
     : (pTab === 'cast' ? st.castList : st.studios);
-  const maxC = Math.max(1, activeList[0]?.count || 1);
   const labelKind = pTab === 'directors' ? 'Director' : (pTab === 'cast' ? 'Reparto' : 'Estudio');
+  const maxC = Math.max(1, activeList[0]?.count || 1);
+
+  const renderPosterStack = (posters, fallbackTitle) => {
+    if (!posters || posters.length === 0) {
+      return `
+        <div class="entity-poster-stack is-single">
+          <div class="entity-mini-poster">${renderMoviePosterFallbackHtml({ title: fallbackTitle }, true)}</div>
+        </div>
+      `;
+    }
+    return `
+      <div class="entity-poster-stack ${posters.length === 1 ? 'is-single' : ''}">
+        ${posters.slice(0, 3).map((url, pIdx) => `
+          <div class="entity-mini-poster" style="z-index:${3 - pIdx};">
+            <img src="${esc(url)}" alt="" loading="lazy" class="w-full h-full object-cover" />
+          </div>
+        `).join('')}
+      </div>
+    `;
+  };
 
   return `
     <div class="card-pro p-4 space-y-3">
       <div>
         <h3 class="font-display text-sm font-extrabold text-ink">Estudios, Directores y Reparto</h3>
-        <p class="text-[11px] text-inkMuted">Toca cualquiera para ver qué títulos habéis visto</p>
+        <p class="text-[11px] text-inkMuted">Toca cualquiera para explorar sus títulos</p>
       </div>
 
       <div class="seg-rail grid-cols-3">
@@ -554,22 +583,29 @@ function buildPeopleStudiosCardHtml(st) {
       </div>
 
       ${activeList.length > 0 ? `
-        <div class="space-y-2.5">
+        <div class="space-y-2">
           ${activeList.slice(0, 6).map((item, idx) => {
-            const pct = Math.max(10, Math.round((item.count / maxC) * 100));
+            const pct = Math.max(8, Math.round((item.count / maxC) * 100));
             return `
               <button type="button" data-action="open-entity-movies" data-entity-kind="${esc(labelKind)}" data-entity-name="${esc(item.name)}" data-entity-ids="${esc(item.movieIds.join(','))}"
-                class="btn-tap w-full text-left space-y-1.5">
-                <div class="flex items-center justify-between gap-2 text-xs font-bold">
-                  <div class="flex items-center gap-2 min-w-0">
-                    <span class="font-mono-num text-[10px] font-extrabold ${idx === 0 ? 'text-gold' : 'text-inkMuted'} shrink-0">0${idx + 1}</span>
-                    <span class="truncate text-ink">${esc(item.name)}</span>
+                class="entity-showcase-row btn-tap w-full text-left">
+                <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                  <span class="entity-rank-chip ${idx === 0 ? 'is-top' : ''}">0${idx + 1}</span>
+                  ${renderPosterStack(item.posters, item.name)}
+                  <div class="min-w-0 flex-1">
+                    <div class="font-display text-xs sm:text-sm font-extrabold text-ink truncate leading-tight">${esc(item.name)}</div>
+                    <div class="flex items-center gap-2 mt-1">
+                      <span class="font-mono-num text-[10px] font-bold text-inkMuted shrink-0">${item.count} ${item.count === 1 ? 'peli' : 'pelis'}</span>
+                      <div class="score-bar-track is-slim flex-1" style="max-width:74px;">
+                        <div class="score-bar-fill" style="width:${pct}%; background:${idx === 0 ? 'linear-gradient(90deg,#D97706,#F59E0B)' : 'var(--accent)'};"></div>
+                      </div>
+                    </div>
                   </div>
-                  <span class="font-mono-num text-[10.5px] text-inkMuted shrink-0">
-                    ${item.count}${item.avg !== null ? ` · <strong class="text-gold">★${item.avg.toFixed(1)}</strong>` : ''}
-                  </span>
                 </div>
-                <div class="score-bar-track"><div class="score-bar-fill" style="width:${pct}%; background:linear-gradient(90deg,#9F1239,#F59E0B);"></div></div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  ${item.avg !== null ? `<span class="score-badge ${getScoreBadgeClass(item.avg)}"><span class="star-glyph">★</span> ${item.avg.toFixed(1)}</span>` : ''}
+                  <span class="text-inkMuted text-xs font-bold">›</span>
+                </div>
               </button>
             `;
           }).join('')}
@@ -696,8 +732,8 @@ function buildTopRankingCardHtml(mediaType = 'movie', yearFilter = 'all') {
         </div>
         ${hasAnyTies ? `
           <button type="button" data-action="open-tie-breaker" data-scope="${scope}" data-media="${mediaType}"
-            class="btn-tap ${unresolvedInTop.length > 0 ? 'btn-gold-pro' : 'btn-secondary-pro'} px-3 py-1.5 rounded-xl text-[11px] font-extrabold shrink-0">
-            ${unresolvedInTop.length > 0 ? '⚔️ Desempatar' : '↕ Empates'}
+            class="btn-tap ${unresolvedInTop.length > 0 ? 'btn-gold-pro' : 'btn-secondary-pro'} px-3 py-1.5 rounded-xl text-[11px] font-extrabold inline-flex items-center gap-1.5 shrink-0">
+            ${unresolvedInTop.length > 0 ? `${UI_ICONS.swords}<span>Desempatar</span>` : `${UI_ICONS.sortVert}<span>Empates</span>`}
           </button>
         ` : ''}
       </div>
@@ -1144,6 +1180,68 @@ function buildMonthlyBarChartHtml(watched, yearFilter = 'all') {
   `;
 }
 
+function buildDistributionCardHtml(buckets) {
+  const maxVal = Math.max(1, ...buckets.map((b) => Math.max(b.sebas, b.raquel)));
+  const peakSebas = buckets.reduce((best, b) => (b.sebas > best.sebas ? b : best), buckets[0]);
+  const peakRaquel = buckets.reduce((best, b) => (b.raquel > best.raquel ? b : best), buckets[0]);
+
+  return `
+    <div class="card-pro p-4 space-y-3.5">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <h3 class="font-display text-sm font-extrabold text-ink">Distribución de notas</h3>
+          <p class="text-[11px] text-inkMuted">Perfil de puntuación comparado</p>
+        </div>
+        <div class="flex items-center gap-2.5 text-[10.5px] font-bold shrink-0">
+          <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full" style="background:${profiles.sebas.color};"></span>${esc(profiles.sebas.name)}</span>
+          <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full" style="background:${profiles.raquel.color};"></span>${esc(profiles.raquel.name)}</span>
+        </div>
+      </div>
+
+      <!-- Histograma vertical pareado estilo Letterboxd -->
+      <div class="hist-stage">
+        <div class="hist-gridlines" aria-hidden="true">
+          <span></span><span></span><span></span>
+        </div>
+        <div class="hist-cols">
+          ${buckets.map((b) => {
+            const hS = b.sebas > 0 ? Math.max(10, Math.round((b.sebas / maxVal) * 100)) : 3;
+            const hR = b.raquel > 0 ? Math.max(10, Math.round((b.raquel / maxVal) * 100)) : 3;
+            const isPeakS = b.sebas > 0 && b.sebas === peakSebas.sebas;
+            const isPeakR = b.raquel > 0 && b.raquel === peakRaquel.raquel;
+            return `
+              <div class="hist-group">
+                <div class="hist-bars-pair">
+                  <div class="hist-bar-col">
+                    <span class="hist-val ${isPeakS ? 'is-peak' : ''}" style="color:${b.sebas > 0 ? profiles.sebas.color : 'transparent'};">${b.sebas || 0}</span>
+                    <div class="hist-bar-wrap">
+                      <div class="hist-bar is-sebas ${isPeakS ? 'is-peak' : ''}" style="height:${hS}%; opacity:${b.sebas > 0 ? 1 : 0.16};"></div>
+                    </div>
+                  </div>
+                  <div class="hist-bar-col">
+                    <span class="hist-val ${isPeakR ? 'is-peak' : ''}" style="color:${b.raquel > 0 ? profiles.raquel.color : 'transparent'};">${b.raquel || 0}</span>
+                    <div class="hist-bar-wrap">
+                      <div class="hist-bar is-raquel ${isPeakR ? 'is-peak' : ''}" style="height:${hR}%; opacity:${b.raquel > 0 ? 1 : 0.16};"></div>
+                    </div>
+                  </div>
+                </div>
+                <span class="hist-label">${esc(b.label)}</span>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      </div>
+
+      ${(peakSebas.sebas > 0 || peakRaquel.raquel > 0) ? `
+        <div class="flex items-center justify-between gap-2 pt-2 border-t text-[10.5px] font-mono-num text-inkMuted">
+          <span>Pico ${esc(profiles.sebas.initials)}: <strong style="color:${profiles.sebas.color};">${esc(peakSebas.label)}</strong></span>
+          <span>Pico ${esc(profiles.raquel.initials)}: <strong style="color:${profiles.raquel.color};">${esc(peakRaquel.label)}</strong></span>
+        </div>
+      ` : ''}
+    </div>
+  `;
+}
+
 function renderStatsTab() {
   const container = document.getElementById('view-stats');
   if (!container) return;
@@ -1162,8 +1260,8 @@ function renderStatsTab() {
 
   const mediaSwitcherHtml = tvCount > 0 ? `
     <div class="seg-rail grid-cols-2">
-      <button type="button" data-stats-media="movie" class="seg-tab is-crimson btn-tap ${!wantTv ? 'is-active' : ''}">🎬 Stats de Pelis</button>
-      <button type="button" data-stats-media="tv" class="seg-tab is-crimson btn-tap ${wantTv ? 'is-active' : ''}">📺 Stats de Series</button>
+      <button type="button" data-stats-media="movie" class="seg-tab is-crimson btn-tap ${!wantTv ? 'is-active' : ''}">${UI_ICONS.film}<span>Pelis</span></button>
+      <button type="button" data-stats-media="tv" class="seg-tab is-crimson btn-tap ${wantTv ? 'is-active' : ''}">${UI_ICONS.tv}<span>Series</span></button>
     </div>
   ` : '';
 
@@ -1221,15 +1319,15 @@ function renderStatsTab() {
       </button>
     ` : ''}
 
-    <!-- Hero Afinidad de Pareja con Anillo Radial SVG -->
+    <!-- Hero Afinidad de Pareja con Anillo Radial SVG + Icono Wrapped -->
     <div class="hero-cinema p-4 sm:p-5 space-y-4 anim-in">
       <div class="hero-top-rail"></div>
-      <div class="flex items-center justify-between gap-3 relative z-10">
+      <div class="flex items-start justify-between gap-2.5 relative z-10">
         <div class="flex items-center gap-3.5 min-w-0 flex-1">
           ${renderAffinityRingSvg(st.affinityPct)}
           <div class="min-w-0 flex-1">
             <span class="font-mono-num text-[9.5px] font-bold uppercase tracking-widest text-amber-300">Afinidad${yearFilter !== 'all' ? ` · ${yearFilter}` : ''}</span>
-            <div class="font-display text-base sm:text-lg font-extrabold text-white leading-tight mt-0.5 truncate">${esc(strictText)}</div>
+            <div class="font-display text-[15px] sm:text-lg font-extrabold text-white leading-snug mt-0.5">${esc(strictText)}</div>
             <div class="font-mono-num text-[10.5px] text-white/70 mt-1">
               ${st.meanAbsDiff !== null ? `Δ ${st.meanAbsDiff.toFixed(2)} · ` : ''}${st.exactMatches.length} acuerdos exactos
             </div>
@@ -1237,8 +1335,10 @@ function renderStatsTab() {
         </div>
 
         ${!wantTv ? `
-          <button type="button" data-action="open-recap-png" data-year="${esc(yearFilter)}" class="btn-tap btn-gold-pro px-3 py-2 rounded-xl text-[11px] font-extrabold shrink-0">
-            ${esc(wrappedBtnLbl)}
+          <button type="button" data-action="open-recap-png" data-year="${esc(yearFilter)}"
+            class="hero-wrapped-icon-btn btn-tap shrink-0"
+            title="${esc(wrappedBtnLbl)}" aria-label="${esc(wrappedBtnLbl)}">
+            ${UI_ICONS.wrapped}
           </button>
         ` : ''}
       </div>
@@ -1311,7 +1411,7 @@ function renderStatsTab() {
           </div>
           <span class="score-badge is-50 shrink-0"><span class="star-glyph">★</span> ${st.doubleFives.length}</span>
         </div>
-        <div class="snap-x-strip flex gap-2.5 overflow-x-auto no-scrollbar pb-1">
+        <div class="snap-x-strip flex items-start gap-2.5 overflow-x-auto no-scrollbar pb-1">
           ${st.doubleFives.map((m) => `
             <button type="button" data-action="open-movie-detail" data-id="${esc(m.id)}"
               class="hof-poster-card btn-tap snap-start shrink-0 text-left">
@@ -1385,55 +1485,32 @@ function renderStatsTab() {
     <!-- Estudios, Directores y Reparto -->
     ${buildPeopleStudiosCardHtml(st)}
 
-    <!-- Distribución de Notas -->
-    <div class="card-pro p-4 space-y-3">
-      <div class="flex items-center justify-between gap-2">
-        <div>
-          <h3 class="font-display text-sm font-extrabold text-ink">Distribución de notas</h3>
-          <p class="text-[11px] text-inkMuted">Cómo repartís vuestras puntuaciones</p>
-        </div>
-        <div class="flex items-center gap-2 text-[10.5px] font-bold">
-          <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full" style="background:${profiles.sebas.color};"></span>${esc(profiles.sebas.name)}</span>
-          <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full" style="background:${profiles.raquel.color};"></span>${esc(profiles.raquel.name)}</span>
-        </div>
-      </div>
-      <div class="space-y-2.5">
-        ${st.buckets.map((b) => {
-          const wS = b.sebas > 0 ? Math.max(6, Math.round((b.sebas / maxBucket) * 100)) : 0;
-          const wR = b.raquel > 0 ? Math.max(6, Math.round((b.raquel / maxBucket) * 100)) : 0;
-          return `
-            <div class="space-y-1">
-              <div class="flex items-center justify-between font-mono-num text-[10.5px] font-bold">
-                <span class="text-inkMuted">${b.label}</span>
-                <span><span style="color:${profiles.sebas.color};">${b.sebas}</span> · <span style="color:${profiles.raquel.color};">${b.raquel}</span></span>
-              </div>
-              <div class="space-y-1">
-                <div class="score-bar-track"><div class="score-bar-fill" style="width:${wS}%; background:${profiles.sebas.color};"></div></div>
-                <div class="score-bar-track"><div class="score-bar-fill" style="width:${wR}%; background:${profiles.raquel.color};"></div></div>
-              </div>
-            </div>
-          `;
-        }).join('')}
-      </div>
-    </div>
+    <!-- Distribución de Notas (Histograma Vertical) -->
+    ${buildDistributionCardHtml(st.buckets)}
 
     <!-- Ritmo Mensual -->
     ${buildMonthlyBarChartHtml(st.watched, yearFilter)}
 
     <!-- Géneros más vistos -->
     ${st.topGenres.length > 0 ? `
-      <div class="card-pro p-4 space-y-2.5">
-        <h3 class="font-display text-sm font-extrabold text-ink">Géneros más vistos</h3>
-        <div class="space-y-2">
-          ${st.topGenres.map(([gName, cnt]) => {
-            const pct = Math.max(8, Math.round((cnt / st.topGenres[0][1]) * 100));
+      <div class="card-pro p-4 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <h3 class="font-display text-sm font-extrabold text-ink">Géneros más vistos</h3>
+          <span class="font-mono-num text-[10px] font-bold text-inkMuted">Top ${st.topGenres.length}</span>
+        </div>
+        <div class="space-y-1.5">
+          ${st.topGenres.map(([gName, cnt], idx) => {
+            const pct = Math.max(12, Math.round((cnt / st.topGenres[0][1]) * 100));
             return `
-              <div class="space-y-1">
-                <div class="flex items-center justify-between text-xs font-bold">
-                  <span>${esc(gName)}</span>
-                  <span class="font-mono-num text-inkMuted">${cnt}</span>
+              <div class="genre-meter-row">
+                <div class="genre-meter-fill ${idx === 0 ? 'is-top' : ''}" style="width:${pct}%;"></div>
+                <div class="relative z-10 flex items-center justify-between gap-2 px-3 py-2">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <span class="font-mono-num text-[10px] font-extrabold ${idx === 0 ? 'text-gold' : 'text-inkMuted'}">0${idx + 1}</span>
+                    <span class="font-display text-xs font-extrabold text-ink truncate">${esc(gName)}</span>
+                  </div>
+                  <span class="font-mono-num text-xs font-extrabold text-ink shrink-0">${cnt}</span>
                 </div>
-                <div class="score-bar-track"><div class="score-bar-fill" style="width:${pct}%; background:var(--accent);"></div></div>
               </div>
             `;
           }).join('')}
