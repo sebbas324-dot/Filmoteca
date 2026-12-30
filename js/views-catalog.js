@@ -18,7 +18,7 @@ function renderWatchingNowStripHtml() {
   if (active.length === 0) return '';
 
   return `
-    <section class="space-y-2 anim-in">
+    <section class="space-y-2">
       <div class="flex items-center justify-between gap-2 px-0.5">
         <div class="flex items-center gap-1.5">
           <span class="w-2 h-2 rounded-full animate-pulse" style="background:var(--accent);"></span>
@@ -46,7 +46,7 @@ function renderWatchingNowStripHtml() {
                   <div class="min-w-0 flex-1">
                     <div class="font-display text-xs sm:text-sm font-extrabold text-white truncate leading-tight">${esc(m.title)}</div>
                     <div class="flex items-center gap-1.5 mt-1">
-                      <span class="font-mono-num text-[10px] font-extrabold px-1.5 py-0.5 rounded-md text-amber-200" style="background:rgba(225,29,72,0.45); border:1px solid rgba(251,113,133,0.35);">${esc(prog)}</span>
+                      <span data-tv-prog="${esc(m.id)}" class="font-mono-num text-[10px] font-extrabold px-1.5 py-0.5 rounded-md text-amber-200" style="background:rgba(225,29,72,0.45); border:1px solid rgba(251,113,133,0.35);">${esc(prog)}</span>
                       ${m.meta?.seasonsCount ? `<span class="font-mono-num text-[9.5px] text-white/65">${m.meta.seasonsCount}T</span>` : ''}
                     </div>
                   </div>
@@ -64,24 +64,14 @@ function renderWatchingNowStripHtml() {
   `;
 }
 
-function renderCatalogTab() {
-  const container = document.getElementById('view-catalog');
-  if (!container) return;
-
-  const movieCount = movies.filter((m) => !isTvItem(m)).length;
+function getFilteredCatalogMovies() {
   const tvCount = movies.filter(isTvItem).length;
   if (uiState.catalogMedia === 'tv' && tvCount === 0) uiState.catalogMedia = 'movie';
-
   const mediaMode = uiState.catalogMedia || 'movie';
   const wantTv = mediaMode === 'tv';
   const mediaPool = movies.filter((m) => isTvItem(m) === wantTv);
 
-  const watchedCnt = mediaPool.filter((m) => m.status === 'watched').length;
-  const watchlistCnt = mediaPool.filter((m) => m.status === 'watchlist').length;
-  const priorityCnt = mediaPool.filter((m) => m.status === 'watchlist' && m.priority).length;
-
   const tab = uiState.catalogTab || 'watched';
-  const viewMode = uiState.catalogView || 'gallery';
   const q = normStr(uiState.catalogSearch);
   const genre = uiState.catalogGenre || 'all';
   const sort = uiState.catalogSort || 'recent';
@@ -117,12 +107,60 @@ function renderCatalogTab() {
   } else if (sort === 'runtime_asc') {
     list.sort((a, b) => ((a.runtime || 999) - (b.runtime || 999)) || a.title.localeCompare(b.title, 'es'));
   } else if (tab === 'watchlist') {
-    // En Por ver: primero las marcadas como ★ Próxima, luego recientes
     list.sort((a, b) => (Number(Boolean(b.priority)) - Number(Boolean(a.priority))) || movieSortDateKey(b).localeCompare(movieSortDateKey(a)));
   } else {
     list.sort((a, b) => movieSortDateKey(b).localeCompare(movieSortDateKey(a)));
   }
 
+  return { list, mediaPool, mediaMode, wantTv, tab };
+}
+
+function buildCatalogCardsHtml(list) {
+  const viewMode = uiState.catalogView || 'gallery';
+  if (list.length === 0) {
+    return `
+      <div class="card-pro border-dashed p-8 text-center space-y-2">
+        <div class="font-display text-sm font-extrabold text-ink">Sin resultados en Cartelera</div>
+        <p class="text-xs text-inkMuted">Prueba cambiando los filtros o añade un título nuevo en Registrar.</p>
+      </div>
+    `;
+  }
+  return viewMode === 'posters'
+    ? `<div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">${list.map(renderCatalogPosterCard).join('')}</div>`
+    : `<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">${list.map(renderCatalogGalleryCard).join('')}</div>`;
+}
+
+function updateCatalogGridOnly() {
+  const slot = document.getElementById('catalog-grid-slot');
+  if (!slot) { renderCatalogTab(); return; }
+  const { list } = getFilteredCatalogMovies();
+  slot.innerHTML = buildCatalogCardsHtml(list);
+
+  // Actualiza estados activos de chips de género y prioridad sin reconstruir nada más
+  const activeGenre = uiState.catalogGenre || 'all';
+  document.querySelectorAll('#view-catalog [data-cat-genre]').forEach((b) => {
+    b.classList.toggle('is-active', b.dataset.catGenre === activeGenre);
+  });
+  const prioBtn = document.querySelector('#view-catalog [data-action="toggle-cat-priority"]');
+  if (prioBtn) prioBtn.classList.toggle('is-active', Boolean(uiState.catalogOnlyPriority));
+}
+
+function renderCatalogTab() {
+  const container = document.getElementById('view-catalog');
+  if (!container) return;
+
+  const movieCount = movies.filter((m) => !isTvItem(m)).length;
+  const tvCount = movies.filter(isTvItem).length;
+  const { list, mediaPool, mediaMode, wantTv, tab } = getFilteredCatalogMovies();
+
+  const watchedCnt = mediaPool.filter((m) => m.status === 'watched').length;
+  const watchlistCnt = mediaPool.filter((m) => m.status === 'watchlist').length;
+  const priorityCnt = mediaPool.filter((m) => m.status === 'watchlist' && m.priority).length;
+
+  const viewMode = uiState.catalogView || 'gallery';
+  const genre = uiState.catalogGenre || 'all';
+  const sort = uiState.catalogSort || 'recent';
+  const onlyPrio = Boolean(uiState.catalogOnlyPriority && tab === 'watchlist');
   const usedGenres = getAllUsedGenres(mediaMode);
   const sortLabels = {
     recent: tab === 'watchlist' ? 'Prioridad' : 'Recientes',
@@ -133,26 +171,14 @@ function renderCatalogTab() {
     runtime_asc: 'Más cortas',
     az: 'A–Z',
   };
-
   const pendingMyVotes = movies.filter((m) => getMovieVoteState(m).needsMyVote);
-
-  const cardsHtml = list.length > 0
-    ? (viewMode === 'posters'
-        ? `<div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">${list.map(renderCatalogPosterCard).join('')}</div>`
-        : `<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">${list.map(renderCatalogGalleryCard).join('')}</div>`)
-    : `
-      <div class="card-pro border-dashed p-8 text-center space-y-2">
-        <div class="font-display text-sm font-extrabold text-ink">Sin resultados en Cartelera</div>
-        <p class="text-xs text-inkMuted">Prueba cambiando los filtros o añade un título nuevo en Registrar.</p>
-      </div>
-    `;
 
   container.innerHTML = `
     ${renderDevicePickerBannerHtml()}
 
     ${pendingMyVotes.length > 0 && tab !== 'watchlist' ? `
       <button type="button" data-action="open-movie-detail" data-id="${esc(pendingMyVotes[0].id)}"
-        class="btn-tap w-full p-3 rounded-2xl text-left flex items-center justify-between gap-2.5 anim-in"
+        class="btn-tap w-full p-3 rounded-2xl text-left flex items-center justify-between gap-2.5"
         style="background:linear-gradient(135deg, rgba(217,119,6,0.14), rgba(159,18,57,0.10)); border:1px solid rgba(217,119,6,0.38);">
         <div class="min-w-0">
           <div class="font-display text-xs sm:text-sm font-extrabold text-ink truncate">
@@ -237,16 +263,14 @@ function renderCatalogTab() {
       </div>
     ` : ''}
 
-    ${cardsHtml}
+    <div id="catalog-grid-slot">${buildCatalogCardsHtml(list)}</div>
   `;
 
   const inp = document.getElementById('catalog-search-input');
   if (inp) {
     inp.addEventListener('input', (e) => {
       uiState.catalogSearch = e.target.value;
-      renderCatalogTab();
-      const inp2 = document.getElementById('catalog-search-input');
-      if (inp2) { inp2.focus(); inp2.setSelectionRange(inp2.value.length, inp2.value.length); }
+      updateCatalogGridOnly();
     });
   }
 }
@@ -365,7 +389,7 @@ function renderCatalogGalleryCard(m) {
       <div class="p-3">
         ${isW ? renderDualScoreBarsHtml(m, vs, false) : (isWatching ? `
           <div class="flex items-center justify-between gap-2">
-            <span class="font-mono-num text-xs font-extrabold text-crimson">${esc(formatTvProgress(m) || 'En curso')}</span>
+            <span data-tv-prog="${esc(m.id)}" class="font-mono-num text-xs font-extrabold text-crimson">${esc(formatTvProgress(m) || 'En curso')}</span>
             <div class="flex items-center gap-1.5 shrink-0">
               <button type="button" data-action="tv-next-ep" data-id="${esc(m.id)}"
                 class="btn-tap btn-primary-pro px-2.5 py-1 rounded-lg font-mono-num text-[11px] font-extrabold">+1 ep</button>

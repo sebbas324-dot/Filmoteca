@@ -663,21 +663,22 @@ function openSyncSettingsModal() {
 
 function openPatchNotesModal() {
   openModal({
-    title: 'Filmoteca v1.7',
-    subtitle: 'Acabado de Estudio · Wrapped Visual HD y Gráficos de Cine',
+    title: 'Filmoteca v1.8',
+    subtitle: 'Fluidez sin parpadeos, Polémicas VS, Histograma perfecto y Colores invertidos',
     bodyHtml: `
       <div class="space-y-3 text-xs leading-relaxed">
         <div class="hero-cinema p-4">
           <div class="hero-top-rail"></div>
-          <div class="font-mono-num text-[10px] font-bold uppercase tracking-widest text-amber-300">Acabado de Estudio v1.7</div>
-          <div class="font-display text-base font-extrabold text-white mt-1">Cada gráfica y tarjeta al nivel de una app de cine</div>
-          <p class="text-[11px] text-white/75 mt-1">Sin cambios en Google Apps Script: actualiza solo GitHub y recarga.</p>
+          <div class="font-mono-num text-[10px] font-bold uppercase tracking-widest text-amber-300">Fluidez & Detalle v1.8</div>
+          <div class="font-display text-base font-extrabold text-white mt-1">Cero parpadeos y gráficas con precisión milimétrica</div>
+          <p class="text-[11px] text-white/75 mt-1">Actualización 100 % visual y de rendimiento (sin tocar Apps Script).</p>
         </div>
         <div class="card-pro p-3.5 space-y-2.5">
-          <div><strong>Wrapped PNG totalmente rediseñado:</strong> ahora usa la portada real de vuestra #1 en cabecera, los 5 pósteres reales del Top 5, anillo radial de afinidad y tarjetas visuales de Polémica y Hot Take.</div>
-          <div><strong>Estudios, Directores y Reparto:</strong> tarjetas con abanico real de minipósteres solapados y media dorada.</div>
-          <div><strong>Distribución de notas vertical:</strong> histograma comparado de barras verticales (estilo Letterboxd en pareja) con pico destacado.</div>
-          <div><strong>Precisión y limpieza total:</strong> escala 0–5 exacta en <em>Vosotros vs el Mundo</em> (5.0 llega al 100 %), Hall of Fame alineado al píxel, Afinidad sin recortes con icono de Wrapped, <em>Viendo ahora</em> debajo de las pestañas y badge de estreno en cristal obsidiana.</div>
+          <div><strong>Cero parpadeos al tocar botones:</strong> las pestañas internas de Stats, los filtros de Cartelera/Diario, el acordeón del Diario, las estrellas de Registrar y el botón <code>+1 ep</code> ahora actualizan solo su bloque sin redibujar toda la pantalla.</div>
+          <div><strong>Colores invertidos automáticamente:</strong> ahora <strong>Raquel es azul</strong> y <strong>Sebas es carmesí</strong> en toda la app, gráficas y Wrapped PNG.</div>
+          <div><strong>Mayores Polémicas rediseñado:</strong> escala enfrentada 0–5 con puente degradado entre las dos notas y quién defendió más la película.</div>
+          <div><strong>Distribución de notas perfeccionada:</strong> cada número corona directamente su propia columna sobre un eje base limpio, sin solaparse con las guías.</div>
+          <div><strong>Géneros interactivos:</strong> toca cualquier género en Stats para ver exactamente qué películas incluye y su nota media.</div>
         </div>
       </div>
     `,

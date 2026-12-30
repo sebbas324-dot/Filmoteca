@@ -98,9 +98,8 @@ function computeCinemaStats(mediaType = 'movie', yearFilter = 'all') {
     raquel: ratedRaquel.filter((m) => b.test(m.ratingRaquel)).length,
   }));
 
-  const genreCounts = {};
-  watched.forEach((m) => (m.genres || []).forEach((g) => { genreCounts[g] = (genreCounts[g] || 0) + 1; }));
-  const topGenres = Object.entries(genreCounts).sort((a, b) => b[1] - a[1]).slice(0, 6);
+  const genreStats = aggregateEntityStats(watched, (m) => (Array.isArray(m.genres) ? m.genres : [])).slice(0, 6);
+  const topGenres = genreStats.map((g) => [g.name, g.count]);
 
   // Efectividad de propuestas
   const sNameNorm = normStr(profiles.sebas.name);
@@ -205,7 +204,7 @@ function computeCinemaStats(mediaType = 'movie', yearFilter = 'all') {
     meanAbsDiff, affinityPct,
     exactMatches, doubleFives, biggestClashes,
     totalMins, totalHours, rewatchCount,
-    buckets, topGenres,
+    buckets, topGenres, genreStats,
     proposals,
     sagas,
     hotTakes: { total: hotTakeCandidates.length, lovedMore, harsherThanWorld, biggestHotTake },
@@ -1157,7 +1156,7 @@ function buildMonthlyBarChartHtml(watched, yearFilter = 'all') {
       </div>
 
       ${sel ? `
-        <div class="p-3 rounded-xl bg-surfaceAlt border space-y-1.5 anim-in">
+        <div class="p-3 rounded-xl bg-surfaceAlt border space-y-1.5">
           <div class="flex items-center justify-between text-xs font-bold">
             <span>${esc(sel.fullTitle)}</span>
             <span class="font-mono-num text-crimson">${sel.items.length} ${sel.items.length === 1 ? 'película' : 'películas'}</span>
@@ -1184,6 +1183,7 @@ function buildDistributionCardHtml(buckets) {
   const maxVal = Math.max(1, ...buckets.map((b) => Math.max(b.sebas, b.raquel)));
   const peakSebas = buckets.reduce((best, b) => (b.sebas > best.sebas ? b : best), buckets[0]);
   const peakRaquel = buckets.reduce((best, b) => (b.raquel > best.raquel ? b : best), buckets[0]);
+  const MAX_BAR_PX = 86;
 
   return `
     <div class="card-pro p-4 space-y-3.5">
@@ -1198,44 +1198,50 @@ function buildDistributionCardHtml(buckets) {
         </div>
       </div>
 
-      <!-- Histograma vertical pareado estilo Letterboxd -->
-      <div class="hist-stage">
-        <div class="hist-gridlines" aria-hidden="true">
-          <span></span><span></span><span></span>
-        </div>
-        <div class="hist-cols">
-          ${buckets.map((b) => {
-            const hS = b.sebas > 0 ? Math.max(10, Math.round((b.sebas / maxVal) * 100)) : 3;
-            const hR = b.raquel > 0 ? Math.max(10, Math.round((b.raquel / maxVal) * 100)) : 3;
-            const isPeakS = b.sebas > 0 && b.sebas === peakSebas.sebas;
-            const isPeakR = b.raquel > 0 && b.raquel === peakRaquel.raquel;
-            return `
-              <div class="hist-group">
+      <!-- Histograma vertical pareado con números pegados a cada barra y eje base -->
+      <div class="hist-chart">
+        <div class="hist-plot">
+          <div class="hist-gridlines" aria-hidden="true">
+            <span></span><span></span><span></span>
+          </div>
+          <div class="hist-cols">
+            ${buckets.map((b) => {
+              const pxS = b.sebas > 0 ? Math.max(10, Math.round((b.sebas / maxVal) * MAX_BAR_PX)) : 4;
+              const pxR = b.raquel > 0 ? Math.max(10, Math.round((b.raquel / maxVal) * MAX_BAR_PX)) : 4;
+              const isPeakS = b.sebas > 0 && b.sebas === peakSebas.sebas;
+              const isPeakR = b.raquel > 0 && b.raquel === peakRaquel.raquel;
+              return `
                 <div class="hist-bars-pair">
                   <div class="hist-bar-col">
                     <span class="hist-val ${isPeakS ? 'is-peak' : ''}" style="color:${b.sebas > 0 ? profiles.sebas.color : 'transparent'};">${b.sebas || 0}</span>
-                    <div class="hist-bar-wrap">
-                      <div class="hist-bar is-sebas ${isPeakS ? 'is-peak' : ''}" style="height:${hS}%; opacity:${b.sebas > 0 ? 1 : 0.16};"></div>
-                    </div>
+                    <div class="hist-bar is-sebas ${isPeakS ? 'is-peak' : ''}" style="height:${pxS}px; opacity:${b.sebas > 0 ? 1 : 0.16};"></div>
                   </div>
                   <div class="hist-bar-col">
                     <span class="hist-val ${isPeakR ? 'is-peak' : ''}" style="color:${b.raquel > 0 ? profiles.raquel.color : 'transparent'};">${b.raquel || 0}</span>
-                    <div class="hist-bar-wrap">
-                      <div class="hist-bar is-raquel ${isPeakR ? 'is-peak' : ''}" style="height:${hR}%; opacity:${b.raquel > 0 ? 1 : 0.16};"></div>
-                    </div>
+                    <div class="hist-bar is-raquel ${isPeakR ? 'is-peak' : ''}" style="height:${pxR}px; opacity:${b.raquel > 0 ? 1 : 0.16};"></div>
                   </div>
                 </div>
-                <span class="hist-label">${esc(b.label)}</span>
-              </div>
-            `;
-          }).join('')}
+              `;
+            }).join('')}
+          </div>
+        </div>
+        <div class="hist-axis-labels">
+          ${buckets.map((b) => `<span class="hist-label">${esc(b.label)}</span>`).join('')}
         </div>
       </div>
 
       ${(peakSebas.sebas > 0 || peakRaquel.raquel > 0) ? `
-        <div class="flex items-center justify-between gap-2 pt-2 border-t text-[10.5px] font-mono-num text-inkMuted">
-          <span>Pico ${esc(profiles.sebas.initials)}: <strong style="color:${profiles.sebas.color};">${esc(peakSebas.label)}</strong></span>
-          <span>Pico ${esc(profiles.raquel.initials)}: <strong style="color:${profiles.raquel.color};">${esc(peakRaquel.label)}</strong></span>
+        <div class="grid grid-cols-2 gap-2 pt-1">
+          <div class="hist-peak-chip" style="--pk-col:${profiles.sebas.color};">
+            <span class="w-1.5 h-1.5 rounded-full shrink-0" style="background:${profiles.sebas.color};"></span>
+            <span class="text-inkMuted truncate">Pico ${esc(profiles.sebas.name)}</span>
+            <strong class="font-mono-num shrink-0" style="color:${profiles.sebas.color};">${esc(peakSebas.label)}</strong>
+          </div>
+          <div class="hist-peak-chip" style="--pk-col:${profiles.raquel.color};">
+            <span class="w-1.5 h-1.5 rounded-full shrink-0" style="background:${profiles.raquel.color};"></span>
+            <span class="text-inkMuted truncate">Pico ${esc(profiles.raquel.name)}</span>
+            <strong class="font-mono-num shrink-0" style="color:${profiles.raquel.color};">${esc(peakRaquel.label)}</strong>
+          </div>
         </div>
       ` : ''}
     </div>
@@ -1320,7 +1326,7 @@ function renderStatsTab() {
     ` : ''}
 
     <!-- Hero Afinidad de Pareja con Anillo Radial SVG + Icono Wrapped -->
-    <div class="hero-cinema p-4 sm:p-5 space-y-4 anim-in">
+    <div class="hero-cinema p-4 sm:p-5 space-y-4">
       <div class="hero-top-rail"></div>
       <div class="flex items-start justify-between gap-2.5 relative z-10">
         <div class="flex items-center gap-3.5 min-w-0 flex-1">
@@ -1393,13 +1399,13 @@ function renderStatsTab() {
     </div>
 
     <!-- Top 10 Ranking Histórico con Podio Cinematográfico -->
-    ${buildTopRankingCardHtml(mediaType, yearFilter)}
+    <div id="stats-slot-top">${buildTopRankingCardHtml(mediaType, yearFilter)}</div>
 
     <!-- Sagas y Franquicias (Carrusel horizontal visual) -->
     ${!wantTv ? buildSagasCardHtml(st.sagas) : ''}
 
     <!-- Vosotros vs el Mundo (Escala visual 0-5 + Pósteres + Pestañas) -->
-    ${buildHotTakesCardHtml(st.hotTakes)}
+    <div id="stats-slot-hottakes">${buildHotTakesCardHtml(st.hotTakes)}</div>
 
     <!-- Hall of Fame · Doble 5.0 (Estantería dorada de pósteres) -->
     ${st.doubleFives.length > 0 ? `
@@ -1428,48 +1434,72 @@ function renderStatsTab() {
       </section>
     ` : ''}
 
-    <!-- Mayores Polémicas (Δ) con Mini-Póster y Barra VS -->
+    <!-- Mayores Polémicas (Δ) — Escala Enfrentada VS 0–5 -->
     ${st.biggestClashes.length > 0 ? `
       <div class="card-pro p-4 space-y-3">
-        <div class="flex items-center justify-between gap-2">
+        <div class="flex items-start justify-between gap-2">
           <div>
             <h3 class="font-display text-sm font-extrabold text-ink">Mayores polémicas</h3>
-            <p class="text-[11px] text-inkMuted">Donde más saltaron chispas entre vuestras notas</p>
+            <p class="text-[11px] text-inkMuted">Donde más se separaron vuestras puntuaciones</p>
           </div>
-          <span class="font-mono-num text-[10.5px] font-bold text-crimson">Top Δ</span>
+          <span class="font-mono-num text-[9.5px] font-bold text-inkMuted px-2 py-0.5 rounded-lg bg-surfaceAlt border shrink-0">0–5 VS</span>
         </div>
-        <div class="space-y-2">
-          ${st.biggestClashes.map(({ movie: m, diff }) => {
-            const pS = Math.round(((m.ratingSebas || 0) / 5) * 100);
-            const pR = Math.round(((m.ratingRaquel || 0) / 5) * 100);
+        <div class="space-y-2.5">
+          ${st.biggestClashes.map(({ movie: m, diff }, idx) => {
+            const rS = Number(m.ratingSebas) || 0;
+            const rR = Number(m.ratingRaquel) || 0;
+            const pS = Math.max(0, Math.min(100, (rS / 5) * 100));
+            const pR = Math.max(0, Math.min(100, (rR / 5) * 100));
+            const leftPct = Math.min(pS, pR);
+            const spanPct = Math.max(2, Math.abs(pS - pR));
+            const sebasHigher = rS > rR;
+            const gradDir = pS <= pR
+              ? `linear-gradient(90deg, ${profiles.sebas.color}, ${profiles.raquel.color})`
+              : `linear-gradient(90deg, ${profiles.raquel.color}, ${profiles.sebas.color})`;
+            const winnerProf = sebasHigher ? profiles.sebas : profiles.raquel;
+            const winnerScore = sebasHigher ? rS : rR;
+            const loserProf = sebasHigher ? profiles.raquel : profiles.sebas;
+            const loserScore = sebasHigher ? rR : rS;
+
             return `
               <button type="button" data-action="open-movie-detail" data-id="${esc(m.id)}"
-                class="btn-tap w-full p-2.5 rounded-2xl bg-surfaceAlt border flex items-center gap-3 text-left">
-                <div class="w-10 rounded-lg overflow-hidden shrink-0 border" style="aspect-ratio:2/3; background:#141215;">
+                class="clash-card ${idx === 0 ? 'is-top-clash' : ''} btn-tap w-full text-left flex items-center gap-3">
+                <div class="w-11 rounded-xl overflow-hidden shrink-0 border shadow-soft relative" style="aspect-ratio:2/3; background:#141215;">
                   ${m.posterUrl
                     ? `<img src="${esc(m.posterUrl)}" alt="" loading="lazy" class="w-full h-full object-cover" />`
                     : renderMoviePosterFallbackHtml(m, true)}
+                  ${idx === 0 ? `<span class="clash-rank-tag">#1</span>` : ''}
                 </div>
-                <div class="min-w-0 flex-1 space-y-1.5">
+
+                <div class="min-w-0 flex-1 space-y-2">
                   <div class="flex items-center justify-between gap-2">
                     <div class="font-display text-xs sm:text-sm font-extrabold text-ink truncate">${esc(m.title)}</div>
-                    <span class="score-badge is-low shrink-0">Δ ${diff.toFixed(1)}</span>
+                    <span class="clash-delta-pill ${idx === 0 ? 'is-hot' : ''} shrink-0">Δ ${diff.toFixed(1)}</span>
                   </div>
-                  <div class="grid grid-cols-2 gap-2">
-                    <div class="space-y-0.5">
-                      <div class="flex items-center justify-between font-mono-num text-[10px] font-bold">
-                        <span class="text-inkMuted">${esc(profiles.sebas.initials)}</span>
-                        <span style="color:${profiles.sebas.color};">${fmtScore(m.ratingSebas)}</span>
-                      </div>
-                      <div class="score-bar-track is-slim"><div class="score-bar-fill" style="width:${pS}%; background:${profiles.sebas.color};"></div></div>
+
+                  <!-- Escala 0–5 con puente degradado Sebas ↔ Raquel -->
+                  <div class="ht-track-wrap">
+                    <div class="ht-track">
+                      <span class="ht-tick" style="left:20%;"></span>
+                      <span class="ht-tick" style="left:40%;"></span>
+                      <span class="ht-tick" style="left:60%;"></span>
+                      <span class="ht-tick" style="left:80%;"></span>
+                      <div class="ht-bridge" style="left:${leftPct.toFixed(2)}%; width:${spanPct.toFixed(2)}%; background:${gradDir}; opacity:0.92;"></div>
+                      <span class="ht-dot is-yours" style="left:${pS.toFixed(2)}%; background:${profiles.sebas.color};" title="${esc(profiles.sebas.name)} ${rS.toFixed(1)}"></span>
+                      <span class="ht-dot is-yours" style="left:${pR.toFixed(2)}%; background:${profiles.raquel.color};" title="${esc(profiles.raquel.name)} ${rR.toFixed(1)}"></span>
                     </div>
-                    <div class="space-y-0.5">
-                      <div class="flex items-center justify-between font-mono-num text-[10px] font-bold">
-                        <span class="text-inkMuted">${esc(profiles.raquel.initials)}</span>
-                        <span style="color:${profiles.raquel.color};">${fmtScore(m.ratingRaquel)}</span>
-                      </div>
-                      <div class="score-bar-track is-slim"><div class="score-bar-fill" style="width:${pR}%; background:${profiles.raquel.color};"></div></div>
-                    </div>
+                  </div>
+
+                  <!-- Quién la defendió vs quién fue más duro -->
+                  <div class="flex items-center justify-between gap-2 font-mono-num text-[10px]">
+                    <span class="inline-flex items-center gap-1 text-inkMuted truncate">
+                      <span class="w-1.5 h-1.5 rounded-full shrink-0" style="background:${loserProf.color};"></span>
+                      <span>${esc(loserProf.name)}</span>
+                      <strong style="color:${loserProf.color};">${loserScore.toFixed(1)}</strong>
+                    </span>
+                    <span class="inline-flex items-center gap-1 font-extrabold shrink-0" style="color:${winnerProf.color};">
+                      <span>↑ ${esc(winnerProf.name)} ${winnerScore.toFixed(1)}</span>
+                    </span>
                   </div>
                 </div>
               </button>
@@ -1483,35 +1513,43 @@ function renderStatsTab() {
     ${buildProposalsCardHtml(st.proposals)}
 
     <!-- Estudios, Directores y Reparto -->
-    ${buildPeopleStudiosCardHtml(st)}
+    <div id="stats-slot-people">${buildPeopleStudiosCardHtml(st)}</div>
 
     <!-- Distribución de Notas (Histograma Vertical) -->
     ${buildDistributionCardHtml(st.buckets)}
 
     <!-- Ritmo Mensual -->
-    ${buildMonthlyBarChartHtml(st.watched, yearFilter)}
+    <div id="stats-slot-monthly">${buildMonthlyBarChartHtml(st.watched, yearFilter)}</div>
 
-    <!-- Géneros más vistos -->
-    ${st.topGenres.length > 0 ? `
+    <!-- Géneros más vistos (Interactivo + Nota media) -->
+    ${st.genreStats && st.genreStats.length > 0 ? `
       <div class="card-pro p-4 space-y-3">
-        <div class="flex items-center justify-between gap-2">
-          <h3 class="font-display text-sm font-extrabold text-ink">Géneros más vistos</h3>
-          <span class="font-mono-num text-[10px] font-bold text-inkMuted">Top ${st.topGenres.length}</span>
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <h3 class="font-display text-sm font-extrabold text-ink">Géneros más vistos</h3>
+            <p class="text-[11px] text-inkMuted">Etiquetas TMDB (varias por peli) · toca para ver</p>
+          </div>
+          <span class="font-mono-num text-[10px] font-bold text-inkMuted shrink-0">Top ${st.genreStats.length}</span>
         </div>
         <div class="space-y-1.5">
-          ${st.topGenres.map(([gName, cnt], idx) => {
-            const pct = Math.max(12, Math.round((cnt / st.topGenres[0][1]) * 100));
+          ${st.genreStats.map((gObj, idx) => {
+            const pct = Math.max(12, Math.round((gObj.count / st.genreStats[0].count) * 100));
             return `
-              <div class="genre-meter-row">
+              <button type="button" data-action="open-entity-movies" data-entity-kind="Género" data-entity-name="${esc(gObj.name)}" data-entity-ids="${esc(gObj.movieIds.join(','))}"
+                class="genre-meter-row btn-tap w-full text-left">
                 <div class="genre-meter-fill ${idx === 0 ? 'is-top' : ''}" style="width:${pct}%;"></div>
                 <div class="relative z-10 flex items-center justify-between gap-2 px-3 py-2">
                   <div class="flex items-center gap-2 min-w-0">
                     <span class="font-mono-num text-[10px] font-extrabold ${idx === 0 ? 'text-gold' : 'text-inkMuted'}">0${idx + 1}</span>
-                    <span class="font-display text-xs font-extrabold text-ink truncate">${esc(gName)}</span>
+                    <span class="font-display text-xs font-extrabold text-ink truncate">${esc(gObj.name)}</span>
                   </div>
-                  <span class="font-mono-num text-xs font-extrabold text-ink shrink-0">${cnt}</span>
+                  <div class="flex items-center gap-2 font-mono-num text-[11px] shrink-0">
+                    ${gObj.avg !== null ? `<span class="text-gold font-extrabold">★${gObj.avg.toFixed(1)}</span>` : ''}
+                    <span class="font-extrabold text-ink">${gObj.count}</span>
+                    <span class="text-inkMuted text-xs">›</span>
+                  </div>
                 </div>
-              </div>
+              </button>
             `;
           }).join('')}
         </div>
@@ -1525,3 +1563,36 @@ window.renderStatsTab = renderStatsTab;
 window.openTopTieBreakerModal = openTopTieBreakerModal;
 window.openEntityMoviesModal = openEntityMoviesModal;
 window.openAllSagasModal = openAllSagasModal;
+
+
+function updateStatsSlot(slotName) {
+  const mediaType = uiState.statsMedia || 'movie';
+  const yearFilter = uiState.statsYear || 'all';
+  if (slotName === 'top') {
+    const el = document.getElementById('stats-slot-top');
+    if (el) { el.innerHTML = buildTopRankingCardHtml(mediaType, yearFilter); return; }
+  } else if (slotName === 'hottakes') {
+    const el = document.getElementById('stats-slot-hottakes');
+    if (el) {
+      const st = computeCinemaStats(mediaType, yearFilter);
+      el.innerHTML = buildHotTakesCardHtml(st.hotTakes);
+      return;
+    }
+  } else if (slotName === 'people') {
+    const el = document.getElementById('stats-slot-people');
+    if (el) {
+      const st = computeCinemaStats(mediaType, yearFilter);
+      el.innerHTML = buildPeopleStudiosCardHtml(st);
+      return;
+    }
+  } else if (slotName === 'monthly') {
+    const el = document.getElementById('stats-slot-monthly');
+    if (el) {
+      const st = computeCinemaStats(mediaType, yearFilter);
+      el.innerHTML = buildMonthlyBarChartHtml(st.watched, yearFilter);
+      return;
+    }
+  }
+  renderStatsTab();
+}
+window.updateStatsSlot = updateStatsSlot;

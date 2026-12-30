@@ -147,9 +147,9 @@ function renderModernVoterCard(personKey, label, scoreVal, colorHex, { turnHint 
         <div class="flex items-center gap-1" id="log-stars-${personKey}">
           ${renderHalfStarPickerHtml(personKey, scoreVal, colorHex, 'set-score')}
         </div>
-        ${hasVal && !sealLabel ? `
-          <button type="button" data-log-action="clear-score" data-who="${personKey}"
-            class="btn-tap text-[10.5px] font-bold text-inkMuted px-2 py-0.5 rounded-lg bg-surface border">Quitar</button>
+        ${!sealLabel ? `
+          <button type="button" id="log-clear-btn-${personKey}" data-log-action="clear-score" data-who="${personKey}"
+            class="btn-tap text-[10.5px] font-bold text-inkMuted px-2 py-0.5 rounded-lg bg-surface border ${hasVal ? '' : 'hidden'}">Quitar</button>
         ` : ''}
       </div>
 
@@ -203,6 +203,41 @@ function updateLiveAvgPill() {
   pill.className = `score-badge ${getScoreBadgeClass(avg)}`;
   pill.innerHTML = `<span class="star-glyph">★</span> ${fmtScore(avg)}`;
 }
+
+function syncVoterCardDom(who) {
+  const val = who === 'sebas' ? draft.ratingSebas : draft.ratingRaquel;
+  const hasVal = val !== null && val !== undefined;
+  const numVal = hasVal ? Number(val) : 0;
+  const col = profiles[who]?.color || 'var(--accent)';
+  const pct = hasVal ? Math.round((numVal / 5) * 100) : 0;
+
+  const lbl = document.getElementById(`log-score-val-${who}`);
+  if (lbl) {
+    lbl.textContent = hasVal ? numVal.toFixed(1) : '—';
+    lbl.style.color = hasVal ? col : 'var(--ink-muted)';
+  }
+  const starsWrap = document.getElementById(`log-stars-${who}`);
+  if (starsWrap) {
+    starsWrap.innerHTML = renderHalfStarPickerHtml(who, val, col, 'set-score');
+  }
+  const sl = document.querySelector(`[data-score-slider="${who}"]`);
+  if (sl) {
+    sl.value = numVal;
+    sl.style.setProperty('--slider-pct', `${pct}%`);
+    sl.classList.toggle('has-val', hasVal);
+  }
+  const clrBtn = document.getElementById(`log-clear-btn-${who}`);
+  if (clrBtn) clrBtn.classList.toggle('hidden', !hasVal);
+
+  const hasPersonal = deviceUser === 'sebas' || deviceUser === 'raquel';
+  const showAvg = (!draft.blindMode || draft.blindTurn === 'revealed')
+    && (!hasPersonal || draft.rateBothHere || draft.soloMode);
+  const editingMovie = draft.editingId ? movies.find((m) => m.id === draft.editingId) : null;
+  if (showAvg && (!editingMovie || !getMovieVoteState(editingMovie).isHiddenForMe)) {
+    updateLiveAvgPill();
+  }
+}
+
 
 function renderLogTab() {
   const container = document.getElementById('view-log');
@@ -643,27 +678,8 @@ function bindLogViewListeners() {
       else { draft.ratingRaquel = val; draft.clearRaquel = false; }
       saveDraftLocal();
 
-      const pct = Math.round(((val || 0) / 5) * 100);
-      e.target.style.setProperty('--slider-pct', `${pct}%`);
-      e.target.classList.add('has-val');
-
-      const lbl = document.getElementById(`log-score-val-${who}`);
-      if (lbl) {
-        lbl.textContent = fmtScore(val);
-        lbl.style.color = col;
-      }
-      const starsWrap = document.getElementById(`log-stars-${who}`);
-      if (starsWrap) {
-        starsWrap.innerHTML = renderHalfStarPickerHtml(who, val, col, 'set-score');
-      }
-      if (!draft.blindMode || draft.blindTurn === 'revealed') {
-        const editingMovie = draft.editingId ? movies.find((m) => m.id === draft.editingId) : null;
-        if (!editingMovie || !getMovieVoteState(editingMovie).isHiddenForMe) {
-          updateLiveAvgPill();
-        }
-      }
+      syncVoterCardDom(who);
     });
-    sl.addEventListener('change', () => renderLogTab());
   });
 
   document.getElementById('draft-date-input')?.addEventListener('change', (e) => {

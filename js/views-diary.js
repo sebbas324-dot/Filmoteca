@@ -1,18 +1,13 @@
 // =========================================================================
-// FILMOTECA v1.6 — TAB 2: DIARIO EDITORIAL CON VOTO OCULTO Y REWATCHES
+// FILMOTECA v1.8 — TAB 2: DIARIO EDITORIAL SIN PARPADEOS
 // =========================================================================
-function renderDiaryTab() {
-  const container = document.getElementById('view-diary');
-  if (!container) return;
-
+function buildDiaryListHtml() {
   const watched = movies
     .filter((m) => m.status === 'watched')
     .sort((a, b) => movieSortDateKey(b).localeCompare(movieSortDateKey(a)));
 
   const q = normStr(uiState.diarySearch);
   const f = uiState.diaryFilter || 'all';
-  const partialCount = watched.filter((m) => m.ratingSebas === null || m.ratingRaquel === null).length;
-  const rewatchCount = watched.filter((m) => getMovieViewCount(m) > 1).length;
 
   const filtered = watched.filter((m) => {
     const vs = getMovieVoteState(m);
@@ -48,15 +43,6 @@ function renderDiaryTab() {
     grp.items.push(m);
   });
 
-  const filterChips = [
-    { id: 'all',     label: `Todas (${watched.length})` },
-    { id: 'partial', label: partialCount > 0 ? `🔒 Pendientes (${partialCount})` : 'Pendientes' },
-    { id: 'perfect', label: '★ 5.0 Doble' },
-    { id: 'tie',     label: 'Acuerdos' },
-    { id: 'clash',   label: 'Polémicas Δ' },
-    ...(rewatchCount > 0 ? [{ id: 'rewatch', label: `↻ Rewatches (${rewatchCount})` }] : []),
-  ];
-
   const groupsHtml = monthGroups.length > 0 ? monthGroups.map((grp) => {
     const mins = grp.items.reduce((s, m) => s + (Number(m.runtime) || 0), 0);
     return `
@@ -84,6 +70,67 @@ function renderDiaryTab() {
     </div>
   `;
 
+  return `
+    <div class="space-y-4">${groupsHtml}</div>
+    ${remaining > 0 ? `
+      <div class="text-center pt-1">
+        <button type="button" data-action="diary-load-more" class="btn-tap btn-secondary-pro px-5 py-2.5 rounded-xl text-xs font-bold">
+          Cargar más (${remaining} restantes)
+        </button>
+      </div>
+    ` : ''}
+  `;
+}
+
+function updateDiaryListOnly() {
+  const slot = document.getElementById('diary-list-slot');
+  if (!slot) { renderDiaryTab(); return; }
+  slot.innerHTML = buildDiaryListHtml();
+  const activeF = uiState.diaryFilter || 'all';
+  document.querySelectorAll('#view-diary [data-diary-filter]').forEach((b) => {
+    b.classList.toggle('is-active', b.dataset.diaryFilter === activeF);
+  });
+}
+
+function toggleDiaryCardInPlace(movieId) {
+  const prevId = uiState.diaryExpandedId;
+  const nextId = prevId === movieId ? null : movieId;
+  uiState.diaryExpandedId = nextId;
+
+  if (prevId && prevId !== nextId) {
+    const prevEl = document.querySelector(`[data-diary-card="${CSS.escape(prevId)}"]`);
+    if (prevEl) {
+      prevEl.classList.remove('is-expanded');
+      prevEl.querySelector('.drawer-collapse')?.classList.remove('is-open');
+    }
+  }
+  if (nextId) {
+    const nextEl = document.querySelector(`[data-diary-card="${CSS.escape(nextId)}"]`);
+    if (nextEl) {
+      nextEl.classList.add('is-expanded');
+      nextEl.querySelector('.drawer-collapse')?.classList.add('is-open');
+    }
+  }
+}
+
+function renderDiaryTab() {
+  const container = document.getElementById('view-diary');
+  if (!container) return;
+
+  const watched = movies.filter((m) => m.status === 'watched');
+  const f = uiState.diaryFilter || 'all';
+  const partialCount = watched.filter((m) => m.ratingSebas === null || m.ratingRaquel === null).length;
+  const rewatchCount = watched.filter((m) => getMovieViewCount(m) > 1).length;
+
+  const filterChips = [
+    { id: 'all',     label: `Todas (${watched.length})` },
+    { id: 'partial', label: partialCount > 0 ? `🔒 Pendientes (${partialCount})` : 'Pendientes' },
+    { id: 'perfect', label: '★ 5.0 Doble' },
+    { id: 'tie',     label: 'Acuerdos' },
+    { id: 'clash',   label: 'Polémicas Δ' },
+    ...(rewatchCount > 0 ? [{ id: 'rewatch', label: `↻ Rewatches (${rewatchCount})` }] : []),
+  ];
+
   container.innerHTML = `
     ${renderDevicePickerBannerHtml()}
 
@@ -102,26 +149,16 @@ function renderDiaryTab() {
       </div>
     </div>
 
-    <div class="space-y-4">
-      ${groupsHtml}
+    <div id="diary-list-slot" class="space-y-4">
+      ${buildDiaryListHtml()}
     </div>
-
-    ${remaining > 0 ? `
-      <div class="text-center pt-1">
-        <button type="button" data-action="diary-load-more" class="btn-tap btn-secondary-pro px-5 py-2.5 rounded-xl text-xs font-bold">
-          Cargar más (${remaining} restantes)
-        </button>
-      </div>
-    ` : ''}
   `;
 
   const inp = document.getElementById('diary-search-input');
   if (inp) {
     inp.addEventListener('input', (e) => {
       uiState.diarySearch = e.target.value;
-      renderDiaryTab();
-      const inp2 = document.getElementById('diary-search-input');
-      if (inp2) { inp2.focus(); inp2.setSelectionRange(inp2.value.length, inp2.value.length); }
+      updateDiaryListOnly();
     });
   }
 }
@@ -139,7 +176,7 @@ function renderDiaryMovieRowHtml(m) {
   }
 
   return `
-    <article class="diary-card ${isExp ? 'is-expanded' : ''} ${double5 ? 'is-perfect-row' : (vs.needsMyVote ? 'is-pending-row' : '')}">
+    <article data-diary-card="${esc(m.id)}" class="diary-card ${isExp ? 'is-expanded' : ''} ${double5 ? 'is-perfect-row' : (vs.needsMyVote ? 'is-pending-row' : '')}">
       <div class="p-3 cursor-pointer" data-action="${vs.needsMyVote ? 'open-movie-detail' : 'toggle-diary-card'}" data-id="${esc(m.id)}">
         <div class="flex items-center gap-3">
           <div class="w-12 rounded-xl overflow-hidden shrink-0 border shadow-soft" style="aspect-ratio:2/3; background:#141215;">

@@ -202,17 +202,18 @@ function bindGlobalEvents() {
         const next = clampRating(cur + delta);
         if (who === 'sebas') { draft.ratingSebas = next; draft.clearSebas = false; }
         else { draft.ratingRaquel = next; draft.clearRaquel = false; }
-        saveDraftLocal(); renderLogTab();
+        saveDraftLocal(); syncVoterCardDom(who);
       } else if (a === 'set-score') {
         const who = logAct.dataset.who;
         const val = clampRating(logAct.dataset.val);
         if (who === 'sebas') { draft.ratingSebas = val; draft.clearSebas = false; }
         else { draft.ratingRaquel = val; draft.clearRaquel = false; }
-        saveDraftLocal(); renderLogTab();
+        saveDraftLocal(); syncVoterCardDom(who);
       } else if (a === 'clear-score') {
-        if (logAct.dataset.who === 'sebas') { draft.ratingSebas = null; draft.clearSebas = true; }
+        const who = logAct.dataset.who;
+        if (who === 'sebas') { draft.ratingSebas = null; draft.clearSebas = true; }
         else { draft.ratingRaquel = null; draft.clearRaquel = true; }
-        saveDraftLocal(); renderLogTab();
+        saveDraftLocal(); syncVoterCardDom(who);
       } else if (a === 'toggle-drawer') {
         const d = logAct.dataset.drawer;
         uiState.logOpenDrawer = uiState.logOpenDrawer === d ? '' : d;
@@ -234,7 +235,7 @@ function bindGlobalEvents() {
 
     // Filtros Diario
     const dfBtn = e.target.closest('[data-diary-filter]');
-    if (dfBtn) { uiState.diaryFilter = dfBtn.dataset.diaryFilter; renderDiaryTab(); return; }
+    if (dfBtn) { uiState.diaryFilter = dfBtn.dataset.diaryFilter; updateDiaryListOnly(); return; }
 
     // Filtros Cartelera
     const cmBtn = e.target.closest('[data-cat-media]');
@@ -249,7 +250,7 @@ function bindGlobalEvents() {
     const ctBtn = e.target.closest('[data-cat-tab]');
     if (ctBtn) { uiState.catalogTab = ctBtn.dataset.catTab; renderCatalogTab(); return; }
     const cgBtn = e.target.closest('[data-cat-genre]');
-    if (cgBtn) { uiState.catalogGenre = cgBtn.dataset.catGenre; renderCatalogTab(); return; }
+    if (cgBtn) { uiState.catalogGenre = cgBtn.dataset.catGenre; updateCatalogGridOnly(); return; }
 
     // Controles Stats
     const stMediaBtn = e.target.closest('[data-stats-media]');
@@ -271,28 +272,28 @@ function bindGlobalEvents() {
     const stPeopleBtn = e.target.closest('[data-stats-people]');
     if (stPeopleBtn) {
       uiState.statsPeopleTab = stPeopleBtn.dataset.statsPeople || 'studios';
-      ensureStatsAndRun('renderStatsTab');
+      ensureStatsAndRun('updateStatsSlot', 'people');
       return;
     }
     const stHtBtn = e.target.closest('[data-stats-hottake]');
     if (stHtBtn) {
       uiState.statsHotTakeTab = stHtBtn.dataset.statsHottake === 'harsher' ? 'harsher' : 'loved';
-      ensureStatsAndRun('renderStatsTab');
+      ensureStatsAndRun('updateStatsSlot', 'hottakes');
       return;
     }
     const stScopeBtn = e.target.closest('[data-stats-topscope]');
     if (stScopeBtn) {
       uiState.statsTopScope = stScopeBtn.dataset.statsTopscope || 'pair';
-      ensureStatsAndRun('renderStatsTab');
+      ensureStatsAndRun('updateStatsSlot', 'top');
       return;
     }
     const smBtn = e.target.closest('[data-stats-mscope]');
-    if (smBtn) { uiState.statsMonthScope = smBtn.dataset.statsMscope; uiState.statsSelectedMonth = ''; ensureStatsAndRun('renderStatsTab'); return; }
+    if (smBtn) { uiState.statsMonthScope = smBtn.dataset.statsMscope; uiState.statsSelectedMonth = ''; ensureStatsAndRun('updateStatsSlot', 'monthly'); return; }
     const smBar = e.target.closest('[data-stats-month]');
     if (smBar) {
       const k = smBar.dataset.statsMonth;
       uiState.statsSelectedMonth = uiState.statsSelectedMonth === k ? '' : k;
-      ensureStatsAndRun('renderStatsTab');
+      ensureStatsAndRun('updateStatsSlot', 'monthly');
       return;
     }
 
@@ -324,19 +325,17 @@ function bindGlobalEvents() {
     else if (act === 'mark-watched') { e.stopPropagation(); startEditingMovie(actEl.dataset.id, { forceWatched: true }); }
     else if (act === 'delete-movie') { e.stopPropagation(); confirmDeleteMovie(actEl.dataset.id); }
     else if (act === 'toggle-diary-card') {
-      const id = actEl.dataset.id;
-      uiState.diaryExpandedId = uiState.diaryExpandedId === id ? null : id;
-      renderDiaryTab();
+      toggleDiaryCardInPlace(actEl.dataset.id);
     } else if (act === 'diary-load-more') {
       uiState.diaryLimit += 40;
-      renderDiaryTab();
+      updateDiaryListOnly();
     } else if (act === 'open-catalog-sort') openCatalogSortModal();
     else if (act === 'toggle-catalog-view') {
       uiState.catalogView = uiState.catalogView === 'gallery' ? 'posters' : 'gallery';
       renderCatalogTab();
     } else if (act === 'toggle-cat-priority') {
       uiState.catalogOnlyPriority = !uiState.catalogOnlyPriority;
-      renderCatalogTab();
+      updateCatalogGridOnly();
     } else if (act === 'toggle-movie-priority') {
       e.stopPropagation();
       const target = movies.find((x) => x.id === actEl.dataset.id);
@@ -357,11 +356,13 @@ function bindGlobalEvents() {
       if (target) {
         const s = Math.max(1, Number(target.meta?.season || 1));
         const ep = Math.max(1, Number(target.meta?.episode || 1)) + 1;
+        const progStr = `T${s} · E${String(ep).padStart(2, '0')}`;
         try { if (navigator.vibrate) navigator.vibrate(8); } catch (err) {}
+        // Actualización instantánea en el sitio (cero parpadeo)
+        document.querySelectorAll(`[data-tv-prog="${CSS.escape(target.id)}"]`).forEach((el) => { el.textContent = progStr; });
         persistSingleMovieRecord({ ...target, meta: { ...(target.meta || {}), mediaType: 'tv', season: s, episode: ep } })
           .then(() => {
-            renderActiveTab();
-            showToast(`${target.title} · T${s} E${String(ep).padStart(2, '0')}`, 'success');
+            showToast(`${target.title} · ${progStr}`, 'success');
           });
       }
     } else if (act === 'tv-start-watching') {

@@ -1,7 +1,7 @@
 // =========================================================================
 // FILMOTECA v1.2 — MÓDULO CORE (ESTADO, PERFIL POR MÓVIL, VOTO OCULTO, MEDIAS ESTRELLAS)
 // =========================================================================
-const APP_VERSION = 'v1.7';
+const APP_VERSION = 'v1.8';
 const GOOGLE_SHEETS_API_URL = 'PEGA_AQUI_TU_URL_EXEC';
 
 const KEYS = {
@@ -14,11 +14,12 @@ const KEYS = {
   PROFILES: 'filmoteca_profiles_v1',
   DRAFT: 'filmoteca_draft_v1',
   DEVICE_USER: 'filmoteca_device_user_v1',
+  COLOR_SWAP_V18: 'filmoteca_color_swap_v18',
 };
 
 const DEFAULT_PROFILES = {
-  sebas:  { key: 'sebas',  name: 'Sebas',  initials: 'SE', color: '#0284C7', colorDark: '#38BDF8' },
-  raquel: { key: 'raquel', name: 'Raquel', initials: 'RA', color: '#E11D48', colorDark: '#FB7185' },
+  sebas:  { key: 'sebas',  name: 'Sebas',  initials: 'SE', color: '#E11D48', colorDark: '#FB7185' },
+  raquel: { key: 'raquel', name: 'Raquel', initials: 'RA', color: '#0284C7', colorDark: '#38BDF8' },
 };
 
 
@@ -236,7 +237,7 @@ function getMovieVoteState(m) {
 function renderDevicePickerBannerHtml() {
   if (deviceUser) return '';
   return `
-    <div class="card-pro p-3.5 space-y-2.5 anim-in" style="border-color:rgba(217,119,6,0.42); background:linear-gradient(135deg, rgba(245,158,11,0.08) 0%, var(--surface) 60%);">
+    <div class="card-pro p-3.5 space-y-2.5" style="border-color:rgba(217,119,6,0.42); background:linear-gradient(135deg, rgba(245,158,11,0.08) 0%, var(--surface) 60%);">
       <div class="flex items-start justify-between gap-2">
         <div class="min-w-0">
           <div class="font-display text-xs sm:text-sm font-extrabold text-ink">¿Quién usa este móvil?</div>
@@ -945,6 +946,17 @@ function loadLocalData() {
           raquel: { ...DEFAULT_PROFILES.raquel, ...parsed.raquel },
         };
       }
+    }
+    if (!localStorage.getItem(KEYS.COLOR_SWAP_V18)) {
+      if (String(profiles.sebas.color || '').toUpperCase() === '#0284C7'
+          && String(profiles.raquel.color || '').toUpperCase() === '#E11D48') {
+        profiles.sebas.color = DEFAULT_PROFILES.sebas.color;
+        profiles.sebas.colorDark = DEFAULT_PROFILES.sebas.colorDark;
+        profiles.raquel.color = DEFAULT_PROFILES.raquel.color;
+        profiles.raquel.colorDark = DEFAULT_PROFILES.raquel.colorDark;
+        saveProfilesLocal();
+      }
+      localStorage.setItem(KEYS.COLOR_SWAP_V18, '1');
     }
   } catch (e) {}
 
