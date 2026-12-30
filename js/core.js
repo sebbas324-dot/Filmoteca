@@ -1,7 +1,7 @@
 // =========================================================================
 // FILMOTECA v1.2 — MÓDULO CORE (ESTADO, PERFIL POR MÓVIL, VOTO OCULTO, MEDIAS ESTRELLAS)
 // =========================================================================
-const APP_VERSION = 'v1.5';
+const APP_VERSION = 'v1.6';
 const GOOGLE_SHEETS_API_URL = 'PEGA_AQUI_TU_URL_EXEC';
 
 const KEYS = {
@@ -89,6 +89,7 @@ let uiState = {
   statsMedia: 'movie', // 'movie' | 'tv'
   statsYear: 'all', // 'all' | '2026' | ...
   statsPeopleTab: 'studios', // 'studios' | 'directors' | 'cast'
+  statsHotTakeTab: 'loved', // 'loved' | 'harsher'
   statsMonthScope: '6m',
   statsSelectedMonth: '',
   statsTopScope: 'pair',
@@ -458,6 +459,32 @@ function formatDisplayDate(isoStr) {
   if (mo < 0 || mo > 11) return norm;
   return `${Number(m[3])} ${MONTHS_SHORT_ES[mo]} ${m[1]}`;
 }
+
+function formatShortDate(isoStr) {
+  const norm = normalizeDateToISO(isoStr);
+  const m = norm.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return 'Sin fecha';
+  const mo = Number(m[2]) - 1;
+  if (mo < 0 || mo > 11) return norm;
+  const curYr = String(new Date().getFullYear());
+  if (m[1] === curYr) return `${Number(m[3])} ${MONTHS_SHORT_ES[mo]}`;
+  return `${Number(m[3])} ${MONTHS_SHORT_ES[mo]} '${m[1].slice(2)}`;
+}
+
+function cleanSagaName(raw) {
+  let s = String(raw || '').trim();
+  if (!s) return 'Saga';
+  s = s
+    .replace(/\s*[-–—:]\s*Colecci[oó]n$/i, '')
+    .replace(/\s*\(Colecci[oó]n\)$/i, '')
+    .replace(/\s+Colecci[oó]n$/i, '')
+    .replace(/\s*[-–—:]\s*Collection$/i, '')
+    .replace(/\s+Collection$/i, '')
+    .replace(/\s*[-–—:]\s*Saga$/i, '')
+    .trim();
+  return s || String(raw || '').trim();
+}
+
 
 function formatMonthTitle(ym) {
   const m = String(ym || '').match(/^(\d{4})-(\d{2})$/);
@@ -1448,14 +1475,18 @@ function updateHeaderSubtitle(tabName = uiState.activeTab) {
   const tvOnly = movies.filter(isTvItem);
   const watchedCount = movieOnly.filter((m) => m.status === 'watched').length;
   const watchCount = movieOnly.filter((m) => m.status === 'watchlist').length;
-  const tvLabel = tvOnly.length > 0 ? ` · ${tvOnly.length} ${tvOnly.length === 1 ? 'serie' : 'series'}` : '';
+  const watchingTv = tvOnly.filter((m) => m.status === 'watching').length;
   const pendingMyVote = movies.filter((m) => getMovieVoteState(m).needsMyVote).length;
-  const whoSuffix = (deviceUser === 'sebas' || deviceUser === 'raquel') ? ` · ${profiles[deviceUser].name}` : '';
+  const isCatalogTv = uiState.catalogMedia === 'tv' && tvOnly.length > 0;
+  const yrSuffix = (uiState.statsYear && uiState.statsYear !== 'all') ? ` · ${uiState.statsYear}` : '';
+
   const map = {
-    log: draft.editingId ? `Editando · ${draft.title || 'Película'}` : `Registrar o Por ver${whoSuffix}`,
-    diary: pendingMyVote > 0 ? `${watchedCount} vistas · ${pendingMyVote} por puntuar` : `${watchedCount} ${watchedCount === 1 ? 'película vista' : 'películas vistas'}`,
-    stats: `Afinidad y récords · ${profiles.sebas.name} & ${profiles.raquel.name}`,
-    catalog: `${watchedCount} vistas · ${watchCount} por ver${tvLabel}${whoSuffix}`,
+    log: draft.editingId ? `Editando · ${draft.title || 'Título'}` : 'Registrar o Por ver',
+    diary: pendingMyVote > 0 ? `${watchedCount} vistas · ${pendingMyVote} por votar` : `${watchedCount} ${watchedCount === 1 ? 'película vista' : 'películas vistas'}`,
+    stats: `${profiles.sebas.name} & ${profiles.raquel.name}${yrSuffix}`,
+    catalog: isCatalogTv
+      ? `${tvOnly.length} ${tvOnly.length === 1 ? 'serie' : 'series'}${watchingTv > 0 ? ` · ${watchingTv} en curso` : ''}`
+      : `${watchedCount} vistas · ${watchCount} por ver`,
   };
   el.textContent = map[tabName] || 'Diario de Cine';
 }

@@ -242,6 +242,7 @@ function bindGlobalEvents() {
       uiState.catalogMedia = cmBtn.dataset.catMedia === 'tv' ? 'tv' : 'movie';
       uiState.catalogGenre = 'all';
       uiState.catalogOnlyPriority = false;
+      updateHeaderSubtitle();
       renderCatalogTab();
       return;
     }
@@ -255,6 +256,7 @@ function bindGlobalEvents() {
     if (stMediaBtn) {
       uiState.statsMedia = stMediaBtn.dataset.statsMedia === 'tv' ? 'tv' : 'movie';
       uiState.statsSelectedMonth = '';
+      updateHeaderSubtitle();
       ensureStatsAndRun('renderStatsTab');
       return;
     }
@@ -262,12 +264,19 @@ function bindGlobalEvents() {
     if (stYearBtn) {
       uiState.statsYear = stYearBtn.dataset.statsYear || 'all';
       uiState.statsSelectedMonth = '';
+      updateHeaderSubtitle();
       ensureStatsAndRun('renderStatsTab');
       return;
     }
     const stPeopleBtn = e.target.closest('[data-stats-people]');
     if (stPeopleBtn) {
       uiState.statsPeopleTab = stPeopleBtn.dataset.statsPeople || 'studios';
+      ensureStatsAndRun('renderStatsTab');
+      return;
+    }
+    const stHtBtn = e.target.closest('[data-stats-hottake]');
+    if (stHtBtn) {
+      uiState.statsHotTakeTab = stHtBtn.dataset.statsHottake === 'harsher' ? 'harsher' : 'loved';
       ensureStatsAndRun('renderStatsTab');
       return;
     }
@@ -307,6 +316,7 @@ function bindGlobalEvents() {
     else if (act === 'open-patch-notes') openPatchNotesModal();
     else if (act === 'open-recap-png') ensureShareAndRun('openRecapPngModal', actEl.dataset.year || uiState.statsYear || 'all');
     else if (act === 'open-saga-detail') openSagaDetailModal(Number(actEl.dataset.sagaId), actEl.dataset.sagaName || 'Saga');
+    else if (act === 'open-all-sagas') ensureStatsAndRun('openAllSagasModal');
     else if (act === 'open-entity-movies') ensureStatsAndRun('openEntityMoviesModal', actEl.dataset.entityKind || '', actEl.dataset.entityName || '', actEl.dataset.entityIds || '');
     else if (act === 'share-movie-png') { e.stopPropagation(); ensureShareAndRun('openShareMoviePngModal', actEl.dataset.id); }
     else if (act === 'open-movie-detail') openMovieDetailModal(actEl.dataset.id);
@@ -481,6 +491,7 @@ window.bootFilmotecaApp = function bootFilmotecaApp() {
     bindGlobalEvents();
     setupAutoRefreshSync();
     setupPullToRefresh();
+    renderDeviceUserBadge();
     renderSyncBadge();
     switchTab('catalog');
 

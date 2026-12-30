@@ -121,13 +121,13 @@ function renderModernVoterCard(personKey, label, scoreVal, colorHex, { turnHint 
   const pct = hasVal ? Math.round((numVal / 5) * 100) : 0;
 
   return `
-    <div class="voter-box space-y-2.5" style="--voter-col:${colorHex};">
+    <div class="voter-box is-elevated space-y-2.5" style="--voter-col:${colorHex};">
       <div class="flex items-center justify-between gap-2">
         <div class="flex items-center gap-2 min-w-0">
           ${renderAvatarHtml(personKey, 'w-7 h-7 text-[10px]')}
           <div class="min-w-0">
             <div class="font-display text-sm font-extrabold text-ink leading-tight truncate">${esc(label)}</div>
-            ${turnHint ? `<div class="text-[10.5px] font-semibold text-gold truncate">${esc(turnHint)}</div>` : ''}
+            ${turnHint ? `<div class="text-[10.5px] font-semibold text-gold leading-tight mt-0.5">${esc(turnHint)}</div>` : ''}
           </div>
         </div>
 
@@ -144,13 +144,13 @@ function renderModernVoterCard(personKey, label, scoreVal, colorHex, { turnHint 
       </div>
 
       <div class="flex items-center justify-between gap-2">
-        <div class="flex items-center gap-0.5" id="log-stars-${personKey}">
+        <div class="flex items-center gap-1" id="log-stars-${personKey}">
           ${renderHalfStarPickerHtml(personKey, scoreVal, colorHex, 'set-score')}
         </div>
         ${hasVal && !sealLabel ? `
           <button type="button" data-log-action="clear-score" data-who="${personKey}"
-            class="btn-tap text-[10.5px] font-bold text-inkMuted px-1.5 py-0.5 rounded-md">Quitar</button>
-        ` : `<span class="font-mono-num text-[10px] text-inkMuted">0.5 en ★ · 0.1 barra</span>`}
+            class="btn-tap text-[10.5px] font-bold text-inkMuted px-2 py-0.5 rounded-lg bg-surface border">Quitar</button>
+        ` : ''}
       </div>
 
       <div class="pt-0.5">
@@ -223,27 +223,33 @@ function renderLogTab() {
   const isEditingHiddenOther = Boolean(editingVs && editingVs.isHiddenForMe);
 
   const mediaPreviewHtml = draft.title ? `
-    <div class="flex items-center gap-3 p-2.5 rounded-2xl bg-surfaceAlt border">
-      <div class="w-11 rounded-xl overflow-hidden shrink-0 border" style="aspect-ratio:2/3;">
-        ${draft.posterUrl
-          ? `<img src="${esc(draft.posterUrl)}" alt="${esc(draft.title)}" class="w-full h-full object-cover" />`
-          : renderMoviePosterFallbackHtml({ title: draft.title }, true)}
-      </div>
-      <div class="min-w-0 flex-1">
-        <div class="flex items-center gap-1.5 min-w-0">
-          <span class="media-type-pill ${isTv ? 'is-tv' : 'is-movie'} shrink-0">${isTv ? 'SERIE' : 'PELI'}</span>
-          <div class="font-display text-sm font-extrabold text-ink truncate">${esc(draft.title)}</div>
+    <div class="log-cinema-preview relative overflow-hidden rounded-2xl border">
+      ${(draft.backdropUrl || draft.posterUrl)
+        ? `<img src="${esc(draft.backdropUrl || draft.posterUrl)}" alt="" class="log-preview-bg" />`
+        : ''}
+      <div class="log-preview-scrim"></div>
+      <div class="relative z-10 flex items-center gap-3 p-2.5">
+        <div class="w-11 rounded-xl overflow-hidden shrink-0 border border-white/20 shadow-elevated" style="aspect-ratio:2/3; background:#141215;">
+          ${draft.posterUrl
+            ? `<img src="${esc(draft.posterUrl)}" alt="${esc(draft.title)}" class="w-full h-full object-cover" />`
+            : renderMoviePosterFallbackHtml({ title: draft.title }, true)}
         </div>
-        <div class="font-mono-num text-[10.5px] text-inkMuted mt-0.5 truncate">
-          ${[draft.year || '', isTv && draft.seasonsCount ? `${draft.seasonsCount} temp.` : formatRuntime(draft.runtime), (draft.genres || []).slice(0, 2).join(', ')].filter(Boolean).join(' · ') || 'Entrada manual'}
+        <div class="min-w-0 flex-1">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <span class="media-type-pill ${isTv ? 'is-tv' : 'is-movie'} on-dark shrink-0">${isTv ? 'SERIE' : 'PELI'}</span>
+            <div class="font-display text-sm font-extrabold text-white truncate">${esc(draft.title)}</div>
+          </div>
+          <div class="font-mono-num text-[10.5px] text-white/75 mt-0.5 truncate">
+            ${[draft.year || '', isTv && draft.seasonsCount ? `${draft.seasonsCount} temp.` : formatRuntime(draft.runtime), (draft.genres || []).slice(0, 2).join(', ')].filter(Boolean).join(' · ') || 'Entrada manual'}
+          </div>
         </div>
+        <button type="button" data-log-action="toggle-media-type" class="btn-tap px-2 py-1 rounded-lg text-[10px] font-bold text-white bg-white/15 border border-white/20 shrink-0" title="Cambiar entre Película y Serie">
+          ${isTv ? '→ Peli' : '→ Serie'}
+        </button>
+        <button type="button" data-log-action="clear-draft" class="btn-tap w-8 h-8 rounded-lg bg-white/15 border border-white/20 flex items-center justify-center text-white shrink-0" title="Limpiar">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
       </div>
-      <button type="button" data-log-action="toggle-media-type" class="btn-tap btn-secondary-pro px-2 py-1 rounded-lg text-[10px] font-bold shrink-0" title="Cambiar entre Película y Serie">
-        ${isTv ? '→ Peli' : '→ Serie'}
-      </button>
-      <button type="button" data-log-action="clear-draft" class="btn-tap w-8 h-8 rounded-lg bg-white border flex items-center justify-center text-inkMuted shrink-0" title="Limpiar">
-        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
-      </button>
     </div>
   ` : '';
 
@@ -403,8 +409,8 @@ function renderLogTab() {
         <div class="space-y-2.5">
           ${renderModernVoterCard(deviceUser, `Tu nota (${profiles[deviceUser].name})`, myScore, profiles[deviceUser].color, {
             turnHint: draft.soloMode
-              ? 'Modo solitario · la nota será visible directamente'
-              : `🔒 Quedará oculta para ${profiles[otherKey].name} hasta que vote`,
+              ? 'Visible directamente (solo tú)'
+              : `🔒 Oculta para ${profiles[otherKey].name}`,
           })}
           <div class="flex items-center justify-between gap-2 px-0.5">
             <button type="button" data-log-action="toggle-solo"
@@ -459,7 +465,7 @@ function renderLogTab() {
   }
 
   const openD = uiState.logOpenDrawer;
-  const dateDisplay = draft.dateWatched === todayISO() ? 'Hoy' : formatDisplayDate(draft.dateWatched);
+  const dateDisplay = draft.dateWatched === todayISO() ? 'Hoy' : formatShortDate(draft.dateWatched);
 
   const telemetryHtml = `
     <div class="pt-3 border-t space-y-2.5">
@@ -470,10 +476,12 @@ function renderLogTab() {
             <input id="draft-date-input" type="date" value="${esc(draft.dateWatched)}" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
           </div>
         ` : ''}
-        <button type="button" data-log-action="toggle-drawer" data-drawer="place"
-          class="btn-tap tele-pill ${openD === 'place' ? 'is-open' : ''} ${draft.place ? 'is-accent' : ''}">
-          <span class="truncate">${draft.place ? esc(draft.place) : 'Lugar'}</span>
-        </button>
+        ${!isWatchlist ? `
+          <button type="button" data-log-action="toggle-drawer" data-drawer="place"
+            class="btn-tap tele-pill ${openD === 'place' ? 'is-open' : ''} ${draft.place ? 'is-accent' : ''}">
+            <span class="truncate">${draft.place ? esc(draft.place) : 'Lugar'}</span>
+          </button>
+        ` : ''}
         <button type="button" data-log-action="toggle-drawer" data-drawer="proposer"
           class="btn-tap tele-pill ${openD === 'proposer' ? 'is-open' : ''} ${draft.proposedBy ? 'is-accent' : ''}">
           <span class="truncate">${draft.proposedBy ? `De ${esc(draft.proposedBy)}` : 'Propuesta'}</span>

@@ -18,41 +18,49 @@ function renderWatchingNowStripHtml() {
   if (active.length === 0) return '';
 
   return `
-    <div class="card-pro p-3 space-y-2.5 anim-in" style="border-color:rgba(225,29,72,0.32);">
-      <div class="flex items-center justify-between gap-2">
+    <section class="space-y-2 anim-in">
+      <div class="flex items-center justify-between gap-2 px-0.5">
         <div class="flex items-center gap-1.5">
           <span class="w-2 h-2 rounded-full animate-pulse" style="background:var(--accent);"></span>
-          <span class="font-display text-xs font-extrabold uppercase tracking-wider text-ink">Viendo ahora</span>
+          <span class="font-display text-[11px] font-extrabold uppercase tracking-wider text-ink">Viendo ahora</span>
         </div>
         <span class="font-mono-num text-[10px] font-bold text-inkMuted">${active.length} en curso</span>
       </div>
 
-      <div class="space-y-2">
+      <div class="snap-x-strip flex gap-2.5 overflow-x-auto no-scrollbar pb-0.5">
         ${active.map((m) => {
-          const prog = formatTvProgress(m);
+          const prog = formatTvProgress(m) || 'En curso';
+          const bgImg = m.backdropUrl || m.posterUrl;
           return `
-            <div class="p-2.5 rounded-xl bg-surfaceAlt border flex items-center gap-2.5">
-              <button type="button" data-action="open-movie-detail" data-id="${esc(m.id)}"
-                class="btn-tap flex items-center gap-2.5 min-w-0 flex-1 text-left">
-                <div class="w-10 rounded-lg overflow-hidden shrink-0 border" style="aspect-ratio:2/3;">
-                  ${m.posterUrl
-                    ? `<img src="${esc(m.posterUrl)}" alt="" loading="lazy" class="w-full h-full object-cover" />`
-                    : renderMoviePosterFallbackHtml(m, true)}
-                </div>
-                <div class="min-w-0 flex-1">
-                  <div class="font-display text-xs sm:text-sm font-extrabold text-ink truncate">${esc(m.title)}</div>
-                  <div class="font-mono-num text-[10.5px] font-bold text-crimson mt-0.5">${esc(prog || 'En curso')}${m.meta?.seasonsCount ? ` · ${m.meta.seasonsCount} temp.` : ''}</div>
-                </div>
-              </button>
-              <button type="button" data-action="tv-next-ep" data-id="${esc(m.id)}"
-                class="btn-tap btn-primary-pro px-2.5 py-2 rounded-xl font-mono-num text-[11px] font-extrabold shrink-0" title="Sumar 1 episodio">
-                +1 ep
-              </button>
+            <div class="watching-cine-card snap-start shrink-0">
+              ${bgImg ? `<img src="${esc(bgImg)}" alt="" loading="lazy" class="watching-cine-bg" />` : ''}
+              <div class="watching-cine-scrim"></div>
+              <div class="relative z-10 flex items-center gap-2.5 p-2.5 h-full">
+                <button type="button" data-action="open-movie-detail" data-id="${esc(m.id)}"
+                  class="btn-tap flex items-center gap-2.5 min-w-0 flex-1 text-left">
+                  <div class="w-10 rounded-lg overflow-hidden shrink-0 border border-white/20" style="aspect-ratio:2/3; background:#141215;">
+                    ${m.posterUrl
+                      ? `<img src="${esc(m.posterUrl)}" alt="" loading="lazy" class="w-full h-full object-cover" />`
+                      : renderMoviePosterFallbackHtml(m, true)}
+                  </div>
+                  <div class="min-w-0 flex-1">
+                    <div class="font-display text-xs sm:text-sm font-extrabold text-white truncate leading-tight">${esc(m.title)}</div>
+                    <div class="flex items-center gap-1.5 mt-1">
+                      <span class="font-mono-num text-[10px] font-extrabold px-1.5 py-0.5 rounded-md text-amber-200" style="background:rgba(225,29,72,0.45); border:1px solid rgba(251,113,133,0.35);">${esc(prog)}</span>
+                      ${m.meta?.seasonsCount ? `<span class="font-mono-num text-[9.5px] text-white/65">${m.meta.seasonsCount}T</span>` : ''}
+                    </div>
+                  </div>
+                </button>
+                <button type="button" data-action="tv-next-ep" data-id="${esc(m.id)}"
+                  class="btn-tap btn-primary-pro px-2.5 py-2 rounded-xl font-mono-num text-[11px] font-extrabold shrink-0" title="Sumar 1 episodio">
+                  +1 ep
+                </button>
+              </div>
             </div>
           `;
         }).join('')}
       </div>
-    </div>
+    </section>
   `;
 }
 
@@ -183,7 +191,7 @@ function renderCatalogTab() {
     <div class="flex items-center gap-1.5">
       <div class="relative flex-1 min-w-0">
         <svg class="w-4 h-4 text-inkMuted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-        <input id="catalog-search-input" type="search" value="${esc(uiState.catalogSearch)}" placeholder="${wantTv ? 'Buscar serie o anime...' : 'Buscar película, saga o director...'}"
+        <input id="catalog-search-input" type="search" value="${esc(uiState.catalogSearch)}" placeholder="${wantTv ? 'Buscar serie o anime...' : 'Buscar película o saga...'}"
           class="w-full h-9 input-pro rounded-xl pl-9 pr-3 text-xs font-semibold" />
       </div>
       <button type="button" data-action="open-catalog-sort" class="btn-tap btn-secondary-pro h-9 px-2.5 rounded-xl text-[11px] font-bold inline-flex items-center gap-1 shrink-0">
@@ -266,28 +274,31 @@ function renderDualScoreBarsHtml(m, vs, compact = false) {
   const rHidden = vs.hideRaquel;
   const sPct = (!sHidden && m.ratingSebas !== null) ? Math.round((m.ratingSebas / 5) * 100) : 0;
   const rPct = (!rHidden && m.ratingRaquel !== null) ? Math.round((m.ratingRaquel / 5) * 100) : 0;
-  const txtCls = compact ? 'text-[10px]' : 'text-[10.5px]';
+  const txtCls = compact ? 'text-[10px]' : 'text-[11px]';
 
   const sebasRight = sHidden
     ? `<span class="font-mono-num text-gold">🔒 Votado</span>`
     : (m.ratingSebas !== null
-      ? `<span class="font-mono-num" style="color:${profiles.sebas.color};">${fmtScore(m.ratingSebas)}</span>`
-      : `<span class="font-mono-num text-inkMuted">${vs.isBlindPending ? 'Pendiente' : '—'}</span>`);
+      ? `<span class="font-mono-num font-extrabold" style="color:${profiles.sebas.color};">${fmtScore(m.ratingSebas)}</span>`
+      : `<span class="font-mono-num text-inkMuted">${vs.isBlindPending ? 'Pend.' : '—'}</span>`);
 
   const raquelRight = rHidden
     ? `<span class="font-mono-num text-gold">🔒 Votado</span>`
     : (m.ratingRaquel !== null
-      ? `<span class="font-mono-num" style="color:${profiles.raquel.color};">${fmtScore(m.ratingRaquel)}</span>`
-      : `<span class="font-mono-num text-inkMuted">${vs.isBlindPending ? 'Pendiente' : '—'}</span>`);
+      ? `<span class="font-mono-num font-extrabold" style="color:${profiles.raquel.color};">${fmtScore(m.ratingRaquel)}</span>`
+      : `<span class="font-mono-num text-inkMuted">${vs.isBlindPending ? 'Pend.' : '—'}</span>`);
 
   return `
     <div class="grid grid-cols-2 ${compact ? 'gap-2.5 pt-0.5' : 'gap-3'}">
       <div class="space-y-1">
         <div class="flex items-center justify-between ${txtCls} font-bold">
-          <span class="text-inkMuted truncate">${esc(profiles.sebas.name)}</span>
+          <span class="inline-flex items-center gap-1.5 text-inkMuted truncate">
+            <span class="w-1.5 h-1.5 rounded-full shrink-0" style="background:${profiles.sebas.color};"></span>
+            <span class="truncate">${esc(profiles.sebas.name)}</span>
+          </span>
           ${sebasRight}
         </div>
-        <div class="score-bar-track">
+        <div class="score-bar-track ${compact ? '' : 'is-slim'}">
           ${sHidden
             ? `<div class="score-bar-locked"></div>`
             : `<div class="score-bar-fill" style="width:${sPct}%; background:${profiles.sebas.color};"></div>`}
@@ -295,10 +306,13 @@ function renderDualScoreBarsHtml(m, vs, compact = false) {
       </div>
       <div class="space-y-1">
         <div class="flex items-center justify-between ${txtCls} font-bold">
-          <span class="text-inkMuted truncate">${esc(profiles.raquel.name)}</span>
+          <span class="inline-flex items-center gap-1.5 text-inkMuted truncate">
+            <span class="w-1.5 h-1.5 rounded-full shrink-0" style="background:${profiles.raquel.color};"></span>
+            <span class="truncate">${esc(profiles.raquel.name)}</span>
+          </span>
           ${raquelRight}
         </div>
-        <div class="score-bar-track">
+        <div class="score-bar-track ${compact ? '' : 'is-slim'}">
           ${rHidden
             ? `<div class="score-bar-locked"></div>`
             : `<div class="score-bar-fill" style="width:${rPct}%; background:${profiles.raquel.color};"></div>`}
@@ -322,7 +336,7 @@ function renderCatalogGalleryCard(m) {
   const metaLine = [
     m.year || '',
     isTv && m.meta?.seasonsCount ? `${m.meta.seasonsCount} temp.` : formatRuntime(m.runtime),
-    isW && m.dateWatched ? formatDisplayDate(m.dateWatched) : (m.proposedBy ? `Prop. ${m.proposedBy}` : ''),
+    isW && m.dateWatched ? formatShortDate(m.dateWatched) : (m.proposedBy ? `De ${m.proposedBy}` : ''),
   ].filter(Boolean).join(' · ') || 'Filmoteca';
 
   return `
@@ -514,11 +528,11 @@ function buildLiveTmdbSectionHtml(movie, details) {
             <div class="font-mono-num text-[10.5px] text-inkMuted leading-relaxed">${esc(techBits.join(' · '))}</div>
           ` : ''}
           ${colObj && colObj.id ? `
-            <button type="button" data-qv-saga-id="${colObj.id}" data-qv-saga-name="${esc(colObj.name || 'Saga')}"
+            <button type="button" data-qv-saga-id="${colObj.id}" data-qv-saga-name="${esc(cleanSagaName(colObj.name || 'Saga'))}"
               class="btn-tap w-full p-2 rounded-xl bg-surfaceAlt border flex items-center justify-between gap-2 text-left">
               <div class="min-w-0">
                 <div class="font-mono-num text-[9.5px] font-bold uppercase tracking-wider text-gold">Saga / Colección</div>
-                <div class="font-display text-xs font-extrabold text-ink truncate">${esc(colObj.name)}</div>
+                <div class="font-display text-xs font-extrabold text-ink truncate">${esc(cleanSagaName(colObj.name))}</div>
               </div>
               <span class="font-mono-num text-[10.5px] font-extrabold text-crimson shrink-0">Ver saga →</span>
             </button>
@@ -854,7 +868,7 @@ function openMovieDetailModal(movieId, { justSaved = false, justRevealed = false
               <div class="flex items-center gap-0.5" id="qv-stars-wrap">
                 ${renderHalfStarPickerHtml(qvVoterKey, qvScore, qvProf.color, 'qv-set-star')}
               </div>
-              <span class="font-mono-num text-[10px] text-inkMuted">0.5 ★ · 0.1 barra</span>
+              
             </div>
 
             <input id="qv-range-input" type="range" min="0" max="5" step="0.1" value="${hasQv ? qvScore : 0}"
@@ -1498,7 +1512,7 @@ function openSagaDetailModal(collectionId, collectionName = 'Saga') {
     const pct = totalParts > 0 ? Math.round((seenCount / totalParts) * 100) : 0;
 
     openModal({
-      title: colData?.name || collectionName,
+      title: cleanSagaName(colData?.name || collectionName),
       subtitle: `${seenCount} de ${totalParts} vistas${avgSaga !== null ? ` · Media ★ ${avgSaga.toFixed(2)}` : ''}`,
       bodyHtml: `
         <div class="space-y-3">

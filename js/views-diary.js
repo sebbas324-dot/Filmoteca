@@ -1,5 +1,5 @@
 // =========================================================================
-// FILMOTECA v1.2 — TAB 2: DIARIO CRONOLÓGICO CON VOTO OCULTO
+// FILMOTECA v1.6 — TAB 2: DIARIO EDITORIAL CON VOTO OCULTO Y REWATCHES
 // =========================================================================
 function renderDiaryTab() {
   const container = document.getElementById('view-diary');
@@ -50,7 +50,7 @@ function renderDiaryTab() {
 
   const filterChips = [
     { id: 'all',     label: `Todas (${watched.length})` },
-    { id: 'partial', label: partialCount > 0 ? `🔒 Falta 1 nota (${partialCount})` : 'Falta 1 nota' },
+    { id: 'partial', label: partialCount > 0 ? `🔒 Pendientes (${partialCount})` : 'Pendientes' },
     { id: 'perfect', label: '★ 5.0 Doble' },
     { id: 'tie',     label: 'Acuerdos' },
     { id: 'clash',   label: 'Polémicas Δ' },
@@ -61,24 +61,25 @@ function renderDiaryTab() {
     const mins = grp.items.reduce((s, m) => s + (Number(m.runtime) || 0), 0);
     return `
       <section class="space-y-2.5">
-        <div class="flex items-center justify-between gap-2 px-1">
-          <div class="flex items-center gap-2">
+        <div class="diary-month-head">
+          <div class="flex items-center gap-2 shrink-0">
             <span class="w-2 h-2 rounded-full" style="background:var(--accent);"></span>
             <h3 class="font-display text-xs font-extrabold uppercase tracking-wider text-ink">${esc(grp.title)}</h3>
           </div>
-          <span class="font-mono-num text-[10.5px] font-bold text-inkMuted">
-            ${grp.items.length} ${grp.items.length === 1 ? 'peli' : 'pelis'}${mins > 0 ? ` · ${formatRuntime(mins)}` : ''}
+          <span class="diary-month-line"></span>
+          <span class="font-mono-num text-[10px] font-bold text-inkMuted shrink-0">
+            ${grp.items.length}${mins > 0 ? ` · ${formatRuntime(mins)}` : ''}
           </span>
         </div>
 
-        <div class="space-y-2">
+        <div class="space-y-2.5">
           ${grp.items.map((m) => renderDiaryMovieRowHtml(m)).join('')}
         </div>
       </section>
     `;
   }).join('') : `
     <div class="card-pro border-dashed p-8 text-center space-y-2">
-      <div class="font-display text-sm font-extrabold text-ink">No hay películas con este filtro</div>
+      <div class="font-display text-sm font-extrabold text-ink">No hay títulos con este filtro</div>
       <p class="text-xs text-inkMuted">Prueba con otra búsqueda o registra vuestra próxima peli.</p>
     </div>
   `;
@@ -86,10 +87,10 @@ function renderDiaryTab() {
   container.innerHTML = `
     ${renderDevicePickerBannerHtml()}
 
-    <div class="space-y-2.5">
+    <div class="space-y-2">
       <div class="relative">
         <svg class="w-4 h-4 text-inkMuted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-        <input id="diary-search-input" type="search" value="${esc(uiState.diarySearch)}" placeholder="Buscar por título, lugar, género o nota..."
+        <input id="diary-search-input" type="search" value="${esc(uiState.diarySearch)}" placeholder="Buscar en vuestro diario..."
           class="w-full h-10 input-pro rounded-xl pl-9 pr-3 text-xs font-semibold" />
       </div>
 
@@ -138,10 +139,10 @@ function renderDiaryMovieRowHtml(m) {
   }
 
   return `
-    <article class="diary-card ${isExp ? 'is-expanded' : ''}" style="${double5 ? 'border-color:rgba(217,119,6,0.42);' : (vs.needsMyVote ? 'border-color:rgba(217,119,6,0.38);' : '')}">
+    <article class="diary-card ${isExp ? 'is-expanded' : ''} ${double5 ? 'is-perfect-row' : (vs.needsMyVote ? 'is-pending-row' : '')}">
       <div class="p-3 cursor-pointer" data-action="${vs.needsMyVote ? 'open-movie-detail' : 'toggle-diary-card'}" data-id="${esc(m.id)}">
         <div class="flex items-center gap-3">
-          <div class="w-11 rounded-xl overflow-hidden shrink-0 border" style="aspect-ratio:2/3;">
+          <div class="w-12 rounded-xl overflow-hidden shrink-0 border shadow-soft" style="aspect-ratio:2/3; background:#141215;">
             ${m.posterUrl
               ? `<img src="${esc(m.posterUrl)}" alt="" loading="lazy" class="w-full h-full object-cover" />`
               : renderMoviePosterFallbackHtml(m, true)}
@@ -155,7 +156,7 @@ function renderDiaryMovieRowHtml(m) {
                   ${getMovieViewCount(m) > 1 ? `<span class="font-mono-num text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-surfaceAlt text-crimson shrink-0">↻×${getMovieViewCount(m)}</span>` : ''}${m.pendingSync ? `<span class="font-mono-num text-[9px] font-bold px-1.5 py-0.5 rounded bg-surfaceAlt text-gold shrink-0">Pend.</span>` : ''}
                 </div>
                 <div class="font-mono-num text-[10px] text-inkMuted mt-0.5 truncate">
-                  ${esc(formatDisplayDate(m.dateWatched))}${m.place ? ` · ${esc(m.place)}` : ''}${m.runtime ? ` · ${formatRuntime(m.runtime)}` : ''}
+                  ${esc(formatShortDate(m.dateWatched))}${m.place ? ` · ${esc(m.place)}` : ''}${m.runtime ? ` · ${formatRuntime(m.runtime)}` : ''}
                 </div>
               </div>
               ${rightBadgeHtml}
@@ -165,7 +166,7 @@ function renderDiaryMovieRowHtml(m) {
           </div>
         </div>
 
-        ${m.notes ? `<p class="mt-2 text-[11.5px] italic text-inkMuted line-clamp-2 pl-2" style="border-left:2px solid var(--accent);">"${esc(m.notes)}"</p>` : ''}
+        ${m.notes ? `<p class="mt-2.5 text-[11.5px] italic text-inkMuted line-clamp-2 pl-2.5" style="border-left:2px solid var(--accent);">"${esc(m.notes)}"</p>` : ''}
       </div>
 
       <div class="drawer-collapse ${isExp ? 'is-open' : ''}">

@@ -663,22 +663,21 @@ function openSyncSettingsModal() {
 
 function openPatchNotesModal() {
   openModal({
-    title: 'Filmoteca v1.5',
-    subtitle: 'Sagas, Estudios/Directores, Hot Takes, Rewatch y Wrapped anual',
+    title: 'Filmoteca v1.6',
+    subtitle: 'Rediseño Cinematográfico · UI de otro nivel',
     bodyHtml: `
       <div class="space-y-3 text-xs leading-relaxed">
         <div class="hero-cinema p-4">
           <div class="hero-top-rail"></div>
-          <div class="font-mono-num text-[10px] font-bold uppercase tracking-widest text-amber-300">Edición completa v1.5</div>
-          <div class="font-display text-base font-extrabold text-white mt-1">Todo el roadmap cerrado en un despliegue</div>
-          <p class="text-[11px] text-white/75 mt-1">Incluye v1.3 (fusión entre móviles, auto-refresco, duelos 1 vs 1) + v1.4 (TMDB a fondo y series ligeras) + v1.5.</p>
+          <div class="font-mono-num text-[10px] font-bold uppercase tracking-widest text-amber-300">Rediseño Visual v1.6</div>
+          <div class="font-display text-base font-extrabold text-white mt-1">Estética de cine, cero cortes y máxima fluidez</div>
+          <p class="text-[11px] text-white/75 mt-1">Mismo motor v1.5 sin tocar Google Apps Script, con salto completo de diseño.</p>
         </div>
         <div class="card-pro p-3.5 space-y-2.5">
-          <div><strong>Sagas automáticas:</strong> agrupa vuestras franquicias desde TMDB (Toy Story, Shrek, Spider-Man, Vengadores...), muestra vuestra media por saga y las entregas faltantes con botón <code>+ Por ver</code>.</div>
-          <div><strong>Estudios, Directores y Reparto:</strong> descubre qué estudio (Pixar, Marvel, DreamWorks...), director y actor tiene mejor media en vuestra Filmoteca.</div>
-          <div><strong>Vosotros vs el Mundo (Hot Takes):</strong> compara vuestra nota con la media global de TMDB para sacar vuestras mayores apuestas y dónde fuisteis más exigentes.</div>
-          <div><strong>Rewatch (volver a ver):</strong> registra segundos visionados dentro de cada ficha guardando la fecha y nota anterior para ver si subió o bajó con el tiempo.</div>
-          <div><strong>Filtro por año + Wrapped PNG:</strong> filtra Stats por año (2026 / Histórico) y descarga vuestra tarjeta <strong>Wrapped Anual</strong> en 1080px HD.</div>
+          <div><strong>Sagas en carrusel cinematográfico:</strong> nombres limpios sin "- Colección", tarjetas visuales deslizables con nota dorada y vista completa en cuadrícula de todas tus sagas.</div>
+          <div><strong>Vosotros vs el Mundo rediseñado:</strong> selector de pestañas con minipósteres y escala visual 0–5 que muestra el salto exacto frente a TMDB.</div>
+          <div><strong>Podio Top 10 y Hall of Fame:</strong> #1 destacado con arte de fondo, podio #2/#3, estantería dorada de pósteres 5.0 y anillo radial de afinidad.</div>
+          <div><strong>Cartelera y Registrar depurados:</strong> tira horizontal compacta para "Viendo ahora", cero textos cortados en iPhone, previsualización cinematográfica al buscar y badge de perfil corregido al arrancar.</div>
         </div>
       </div>
     `,

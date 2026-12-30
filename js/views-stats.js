@@ -1,5 +1,5 @@
 // =========================================================================
-// FILMOTECA v1.5 — STATS: AÑO, SAGAS, ESTUDIOS/DIRECTORES/ACTORES, HOT TAKES, DUELOS
+// FILMOTECA v1.6 — STATS: ANILLO AFINIDAD, PODIO TOP 10, CARRUSEL SAGAS, ESCALA HOT TAKES
 // =========================================================================
 function aggregateEntityStats(watchedList, extractorFn) {
   const map = new Map();
@@ -127,7 +127,7 @@ function computeCinemaStats(mediaType = 'movie', yearFilter = 'all') {
     totalTagged: propSebas.length + propRaquel.length + propAmbos.length,
   };
 
-  // Sagas (solo películas con belongs_to_collection de TMDB)
+  // Sagas con arte (backdrop + poster) y nombre limpio
   const sagaMap = new Map();
   if (!wantTv) {
     pool.forEach((m) => {
@@ -136,9 +136,20 @@ function computeCinemaStats(mediaType = 'movie', yearFilter = 'all') {
       if (m.status === 'watched' && !movieMatchesYear(m, yearVal)) return;
       const cid = Number(col.id);
       if (!sagaMap.has(cid)) {
-        sagaMap.set(cid, { id: cid, name: col.name, watchedCount: 0, watchlistCount: 0, sumAvg: 0, ratedCount: 0, posterUrl: '' });
+        sagaMap.set(cid, {
+          id: cid,
+          rawName: col.name,
+          name: cleanSagaName(col.name),
+          watchedCount: 0,
+          watchlistCount: 0,
+          sumAvg: 0,
+          ratedCount: 0,
+          posterUrl: '',
+          backdropUrl: '',
+        });
       }
       const sg = sagaMap.get(cid);
+      if (!sg.backdropUrl && m.backdropUrl) sg.backdropUrl = m.backdropUrl;
       if (!sg.posterUrl && m.posterUrl) sg.posterUrl = m.posterUrl;
       if (m.status === 'watched') {
         sg.watchedCount += 1;
@@ -169,11 +180,11 @@ function computeCinemaStats(mediaType = 'movie', yearFilter = 'all') {
   const lovedMore = hotTakeCandidates
     .filter((x) => x.delta >= 0.4)
     .sort((a, b) => (b.delta - a.delta) || (b.yours - a.yours))
-    .slice(0, 4);
+    .slice(0, 5);
   const harsherThanWorld = hotTakeCandidates
     .filter((x) => x.delta <= -0.4)
     .sort((a, b) => (a.delta - b.delta) || (a.yours - b.yours))
-    .slice(0, 4);
+    .slice(0, 5);
   const biggestHotTake = [...hotTakeCandidates].sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta))[0] || null;
 
   // Estudios, Directores y Reparto
@@ -199,6 +210,32 @@ function computeCinemaStats(mediaType = 'movie', yearFilter = 'all') {
   };
 }
 
+function renderAffinityRingSvg(pct) {
+  const val = pct !== null && pct !== undefined ? Math.max(0, Math.min(100, Number(pct))) : 0;
+  const r = 30;
+  const circ = 2 * Math.PI * r;
+  const offset = circ * (1 - val / 100);
+  return `
+    <div class="affinity-ring-wrap shrink-0" aria-label="Afinidad ${pct !== null ? `${pct}%` : 'sin datos'}">
+      <svg class="w-20 h-20 -rotate-90" viewBox="0 0 74 74">
+        <defs>
+          <linearGradient id="affRingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#FB7185"/>
+            <stop offset="55%" stop-color="#F59E0B"/>
+            <stop offset="100%" stop-color="#FDE047"/>
+          </linearGradient>
+        </defs>
+        <circle cx="37" cy="37" r="${r}" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="5.5" />
+        <circle cx="37" cy="37" r="${r}" fill="none" stroke="url(#affRingGrad)" stroke-width="5.5"
+          stroke-linecap="round" stroke-dasharray="${circ.toFixed(1)}" stroke-dashoffset="${offset.toFixed(1)}" />
+      </svg>
+      <div class="affinity-ring-val">
+        <span class="font-display text-lg font-extrabold text-white tabular-nums leading-none">${pct !== null ? `${pct}%` : '—'}</span>
+      </div>
+    </div>
+  `;
+}
+
 function buildProposalsCardHtml(proposals) {
   const s = proposals.sebas;
   const r = proposals.raquel;
@@ -209,7 +246,7 @@ function buildProposalsCardHtml(proposals) {
         <div class="flex items-center justify-between gap-2">
           <div>
             <h3 class="font-display text-sm font-extrabold text-ink">¿Quién elige mejores pelis?</h3>
-            <p class="text-[11px] text-inkMuted">Compara la nota media según quién propuso la película</p>
+            <p class="text-[11px] text-inkMuted">Compara la nota media según quién propuso cada película</p>
           </div>
           <span class="font-mono-num text-[10px] font-bold text-inkMuted px-2 py-0.5 rounded-lg bg-surfaceAlt border">Sin datos</span>
         </div>
@@ -226,15 +263,14 @@ function buildProposalsCardHtml(proposals) {
     const diff = s.avg - r.avg;
     if (Math.abs(diff) >= 0.03) {
       leaderKey = diff > 0 ? 'sebas' : 'raquel';
-      const winnerName = profiles[leaderKey].name;
-      leaderMsg = `★ ${winnerName} va ganando por +${Math.abs(diff).toFixed(2)}`;
+      leaderMsg = `★ ${profiles[leaderKey].name} gana por +${Math.abs(diff).toFixed(2)}`;
     }
   } else if (s.avg !== null) {
     leaderKey = 'sebas';
-    leaderMsg = `Solo hay propuestas etiquetadas de ${profiles.sebas.name}`;
+    leaderMsg = `Solo hay propuestas de ${profiles.sebas.name}`;
   } else if (r.avg !== null) {
     leaderKey = 'raquel';
-    leaderMsg = `Solo hay propuestas etiquetadas de ${profiles.raquel.name}`;
+    leaderMsg = `Solo hay propuestas de ${profiles.raquel.name}`;
   }
 
   const renderSide = (key, stObj) => {
@@ -284,6 +320,35 @@ function buildProposalsCardHtml(proposals) {
   `;
 }
 
+// =========================================================================
+// SAGAS EN CARRUSEL HORIZONTAL CINEMATOGRÁFICO + MODAL "VER TODAS"
+// =========================================================================
+function renderSagaVisualCardHtml(sg, extraCls = 'saga-cine-card snap-start shrink-0') {
+  const artUrl = sg.backdropUrl || sg.posterUrl;
+  return `
+    <button type="button" data-action="open-saga-detail" data-saga-id="${sg.id}" data-saga-name="${esc(sg.name)}"
+      class="${extraCls} btn-tap text-left">
+      <div class="saga-cine-art">
+        ${artUrl
+          ? `<img src="${esc(artUrl)}" alt="${esc(sg.name)}" loading="lazy" class="w-full h-full object-cover" />`
+          : renderMoviePosterFallbackHtml({ title: sg.name }, false)}
+        <div class="movie-backdrop-grad"></div>
+        ${sg.avg !== null ? `
+          <span class="absolute top-2 right-2 score-badge on-photo ${getScoreBadgeClass(sg.avg)}">
+            <span class="star-glyph">★</span> ${sg.avg.toFixed(1)}
+          </span>
+        ` : ''}
+        <div class="absolute bottom-2 left-2.5 right-2.5">
+          <div class="font-display text-xs sm:text-sm font-extrabold text-white line-clamp-2 leading-tight">${esc(sg.name)}</div>
+          <div class="font-mono-num text-[9.5px] text-white/75 mt-0.5">
+            ${sg.watchedCount} ${sg.watchedCount === 1 ? 'vista' : 'vistas'}${sg.watchlistCount > 0 ? ` · ${sg.watchlistCount} pend.` : ''}
+          </div>
+        </div>
+      </div>
+    </button>
+  `;
+}
+
 function buildSagasCardHtml(sagas) {
   if (!sagas || sagas.length === 0) {
     return `
@@ -298,95 +363,172 @@ function buildSagasCardHtml(sagas) {
           </button>
         </div>
         <p class="text-[11px] text-inkMuted leading-relaxed">
-          Pulsa <strong>Enriquecer fichas TMDB v1.5</strong> en la nube una vez para detectar automáticamente vuestras sagas (Toy Story, Shrek, Spider-Man, Vengadores...).
+          Pulsa <strong>Enriquecer fichas TMDB</strong> en la nube una vez para detectar automáticamente vuestras sagas.
         </p>
       </div>
     `;
   }
 
   return `
-    <div class="card-pro p-4 space-y-3">
-      <div class="flex items-center justify-between gap-2">
+    <section class="space-y-2.5">
+      <div class="flex items-center justify-between gap-2 px-1">
         <div>
           <h3 class="font-display text-sm font-extrabold text-ink">Sagas y franquicias</h3>
-          <p class="text-[11px] text-inkMuted">Toca una saga para ver todas sus entregas y añadir las faltantes</p>
+          <p class="text-[11px] text-inkMuted">Desliza para explorar · toca para ver entregas faltantes</p>
         </div>
-        <span class="font-mono-num text-[10.5px] font-bold text-gold shrink-0">${sagas.length} sagas</span>
+        <button type="button" data-action="open-all-sagas"
+          class="btn-tap font-mono-num text-[11px] font-extrabold text-crimson shrink-0 px-2 py-1 rounded-lg bg-surface border">
+          Ver ${sagas.length} →
+        </button>
       </div>
-      <div class="space-y-2">
-        ${sagas.slice(0, 8).map((sg) => `
-          <button type="button" data-action="open-saga-detail" data-saga-id="${sg.id}" data-saga-name="${esc(sg.name)}"
-            class="btn-tap w-full p-2.5 rounded-xl bg-surfaceAlt border flex items-center justify-between gap-2.5 text-left">
-            <div class="flex items-center gap-2.5 min-w-0 flex-1">
-              <div class="w-8 rounded-lg overflow-hidden shrink-0 border" style="aspect-ratio:2/3; background:#141215;">
-                ${sg.posterUrl
-                  ? `<img src="${esc(sg.posterUrl)}" alt="" loading="lazy" class="w-full h-full object-cover" />`
-                  : renderMoviePosterFallbackHtml({ title: sg.name }, true)}
-              </div>
-              <div class="min-w-0 flex-1">
-                <div class="font-display text-xs sm:text-sm font-extrabold text-ink truncate">${esc(sg.name)}</div>
-                <div class="font-mono-num text-[10px] text-inkMuted mt-0.5">
-                  ${sg.watchedCount} ${sg.watchedCount === 1 ? 'vista' : 'vistas'}${sg.watchlistCount > 0 ? ` · ${sg.watchlistCount} por ver` : ''}
-                </div>
-              </div>
-            </div>
-            <div class="flex items-center gap-1.5 shrink-0">
-              ${sg.avg !== null ? `<span class="score-badge ${getScoreBadgeClass(sg.avg)}"><span class="star-glyph">★</span> ${sg.avg.toFixed(1)}</span>` : ''}
-              <span class="text-inkMuted text-xs font-bold">›</span>
-            </div>
-          </button>
-        `).join('')}
+
+      <div class="snap-x-strip flex gap-2.5 overflow-x-auto no-scrollbar pb-1">
+        ${sagas.slice(0, 12).map((sg) => renderSagaVisualCardHtml(sg)).join('')}
       </div>
-    </div>
+    </section>
   `;
 }
 
+function openAllSagasModal() {
+  const yr = uiState.statsYear || 'all';
+  const st = computeCinemaStats('movie', yr);
+  const allSagas = st.sagas || [];
+  let sortMode = 'count'; // 'count' | 'avg' | 'az'
+
+  const renderModal = () => {
+    const sorted = [...allSagas];
+    if (sortMode === 'avg') {
+      sorted.sort((a, b) => ((b.avg || 0) - (a.avg || 0)) || (b.watchedCount - a.watchedCount) || a.name.localeCompare(b.name, 'es'));
+    } else if (sortMode === 'az') {
+      sorted.sort((a, b) => a.name.localeCompare(b.name, 'es'));
+    } else {
+      sorted.sort((a, b) => (b.watchedCount - a.watchedCount) || ((b.avg || 0) - (a.avg || 0)) || a.name.localeCompare(b.name, 'es'));
+    }
+
+    openModal({
+      title: `Todas tus sagas (${allSagas.length})`,
+      subtitle: 'Toca cualquiera para ver entregas vistas y faltantes',
+      bodyHtml: `
+        <div class="space-y-3">
+          <div class="seg-rail grid-cols-3">
+            <button type="button" data-sg-sort="count" class="seg-tab is-crimson btn-tap ${sortMode === 'count' ? 'is-active' : ''}" style="height:28px; font-size:11px;">Más vistas</button>
+            <button type="button" data-sg-sort="avg" class="seg-tab is-crimson btn-tap ${sortMode === 'avg' ? 'is-active' : ''}" style="height:28px; font-size:11px;">Mejor nota</button>
+            <button type="button" data-sg-sort="az" class="seg-tab is-crimson btn-tap ${sortMode === 'az' ? 'is-active' : ''}" style="height:28px; font-size:11px;">A–Z</button>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            ${sorted.map((sg) => renderSagaVisualCardHtml(sg, 'saga-cine-card is-grid')).join('')}
+          </div>
+        </div>
+      `,
+      actions: [{ label: 'Cerrar' }],
+    });
+
+    document.getElementById('modal-body').onclick = (e) => {
+      const sBtn = e.target.closest('[data-sg-sort]');
+      if (sBtn) {
+        sortMode = sBtn.dataset.sgSort;
+        renderModal();
+        return;
+      }
+      const card = e.target.closest('[data-action="open-saga-detail"]');
+      if (card) {
+        pushCurrentModalToStack(() => openAllSagasModal());
+        openSagaDetailModal(Number(card.dataset.sagaId), card.dataset.sagaName || 'Saga');
+      }
+    };
+  };
+
+  renderModal();
+}
+
+// =========================================================================
+// VOSOTROS VS EL MUNDO (ESCALA VISUAL 0-5 + PÓSTERES + PESTAÑAS)
+// =========================================================================
 function buildHotTakesCardHtml(hotTakes) {
   if (!hotTakes || hotTakes.total === 0) return '';
-  if (hotTakes.lovedMore.length === 0 && hotTakes.harsherThanWorld.length === 0) return '';
+  const hasLoved = hotTakes.lovedMore.length > 0;
+  const hasHarsh = hotTakes.harsherThanWorld.length > 0;
+  if (!hasLoved && !hasHarsh) return '';
 
-  const renderRow = (item, isPositive) => `
-    <button type="button" data-action="open-movie-detail" data-id="${esc(item.movie.id)}"
-      class="btn-tap w-full p-2.5 rounded-xl bg-surfaceAlt border flex items-center justify-between gap-2 text-left">
-      <div class="min-w-0 flex-1">
-        <div class="font-display text-xs sm:text-sm font-extrabold text-ink truncate">${esc(item.movie.title)}</div>
-        <div class="font-mono-num text-[10px] text-inkMuted mt-0.5">
-          Vosotros <strong class="text-ink">${item.yours.toFixed(1)}</strong> · Mundo ${item.world.toFixed(1)}
+  let activeTab = uiState.statsHotTakeTab || 'loved';
+  if (activeTab === 'loved' && !hasLoved) activeTab = 'harsher';
+  if (activeTab === 'harsher' && !hasHarsh) activeTab = 'loved';
+
+  const activeList = activeTab === 'loved' ? hotTakes.lovedMore : hotTakes.harsherThanWorld;
+  const isPos = activeTab === 'loved';
+  const accentHex = isPos ? '#059669' : '#E11D48';
+
+  const renderSpectrumRow = (item) => {
+    const m = item.movie;
+    const wPct = Math.max(4, Math.min(96, Math.round((item.world / 5) * 100)));
+    const yPct = Math.max(4, Math.min(96, Math.round((item.yours / 5) * 100)));
+    const leftPct = Math.min(wPct, yPct);
+    const spanPct = Math.max(3, Math.abs(yPct - wPct));
+
+    return `
+      <button type="button" data-action="open-movie-detail" data-id="${esc(m.id)}"
+        class="btn-tap w-full p-2.5 rounded-2xl bg-surfaceAlt border flex items-center gap-3 text-left">
+        <div class="w-10 rounded-lg overflow-hidden shrink-0 border" style="aspect-ratio:2/3; background:#141215;">
+          ${m.posterUrl
+            ? `<img src="${esc(m.posterUrl)}" alt="" loading="lazy" class="w-full h-full object-cover" />`
+            : renderMoviePosterFallbackHtml(m, true)}
         </div>
-      </div>
-      <span class="score-badge ${isPositive ? 'is-high' : 'is-low'} shrink-0">
-        ${item.delta > 0 ? `+${item.delta.toFixed(1)}` : item.delta.toFixed(1)}
-      </span>
-    </button>
-  `;
+        <div class="min-w-0 flex-1 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <div class="font-display text-xs sm:text-sm font-extrabold text-ink truncate">${esc(m.title)}</div>
+            <span class="score-badge ${isPos ? 'is-high' : 'is-low'} shrink-0">
+              ${item.delta > 0 ? `+${item.delta.toFixed(1)}` : item.delta.toFixed(1)}
+            </span>
+          </div>
+
+          <!-- Escala comparativa visual 0–5 -->
+          <div class="space-y-1">
+            <div class="ht-track">
+              <div class="ht-bridge" style="left:${leftPct}%; width:${spanPct}%; background:${accentHex};"></div>
+              <span class="ht-dot is-world" style="left:${wPct}%;" title="Mundo ${item.world.toFixed(1)}"></span>
+              <span class="ht-dot is-yours" style="left:${yPct}%; background:${accentHex};" title="Vosotros ${item.yours.toFixed(1)}"></span>
+            </div>
+            <div class="flex items-center justify-between font-mono-num text-[10px]">
+              <span class="text-inkMuted">Mundo ${item.world.toFixed(1)}</span>
+              <span class="font-extrabold" style="color:${accentHex};">Vosotros ${item.yours.toFixed(1)}</span>
+            </div>
+          </div>
+        </div>
+      </button>
+    `;
+  };
 
   return `
     <div class="card-pro p-4 space-y-3">
       <div class="flex items-start justify-between gap-2">
         <div>
           <h3 class="font-display text-sm font-extrabold text-ink">Vosotros vs el Mundo</h3>
-          <p class="text-[11px] text-inkMuted">Vuestros mayores <em>hot takes</em> frente a la media global de TMDB</p>
+          <p class="text-[11px] text-inkMuted">Vuestros mayores saltos frente a la media global</p>
         </div>
-        <span class="font-mono-num text-[10px] font-bold text-inkMuted shrink-0">TMDB /5</span>
+        <span class="font-mono-num text-[9.5px] font-bold text-inkMuted px-2 py-0.5 rounded-lg bg-surfaceAlt border shrink-0">TMDB /5</span>
       </div>
 
-      ${hotTakes.lovedMore.length > 0 ? `
-        <div class="space-y-1.5">
-          <div class="font-mono-num text-[10px] font-bold uppercase tracking-wider text-emerald">Os gustó mucho más que al resto</div>
-          ${hotTakes.lovedMore.slice(0, 3).map((it) => renderRow(it, true)).join('')}
+      ${(hasLoved && hasHarsh) ? `
+        <div class="seg-rail grid-cols-2">
+          <button type="button" data-stats-hottake="loved" class="seg-tab is-crimson btn-tap ${activeTab === 'loved' ? 'is-active' : ''}" style="height:29px; font-size:11px;">
+            ↑ Os gustó más (${hotTakes.lovedMore.length})
+          </button>
+          <button type="button" data-stats-hottake="harsher" class="seg-tab is-crimson btn-tap ${activeTab === 'harsher' ? 'is-active' : ''}" style="height:29px; font-size:11px;">
+            ↓ Más exigentes (${hotTakes.harsherThanWorld.length})
+          </button>
         </div>
       ` : ''}
 
-      ${hotTakes.harsherThanWorld.length > 0 ? `
-        <div class="space-y-1.5 ${hotTakes.lovedMore.length > 0 ? 'pt-2 border-t' : ''}">
-          <div class="font-mono-num text-[10px] font-bold uppercase tracking-wider text-crimson">Fuisteis más exigentes que el mundo</div>
-          ${hotTakes.harsherThanWorld.slice(0, 3).map((it) => renderRow(it, false)).join('')}
-        </div>
-      ` : ''}
+      <div class="space-y-2">
+        ${activeList.slice(0, 4).map(renderSpectrumRow).join('')}
+      </div>
     </div>
   `;
 }
 
+// =========================================================================
+// ESTUDIOS, DIRECTORES Y REPARTO
+// =========================================================================
 function buildPeopleStudiosCardHtml(st) {
   const hasAny = st.studios.length > 0 || st.directors.length > 0 || st.castList.length > 0;
   if (!hasAny) return '';
@@ -412,16 +554,19 @@ function buildPeopleStudiosCardHtml(st) {
       </div>
 
       ${activeList.length > 0 ? `
-        <div class="space-y-2">
-          ${activeList.slice(0, 6).map((item) => {
+        <div class="space-y-2.5">
+          ${activeList.slice(0, 6).map((item, idx) => {
             const pct = Math.max(10, Math.round((item.count / maxC) * 100));
             return `
               <button type="button" data-action="open-entity-movies" data-entity-kind="${esc(labelKind)}" data-entity-name="${esc(item.name)}" data-entity-ids="${esc(item.movieIds.join(','))}"
-                class="btn-tap w-full text-left space-y-1">
+                class="btn-tap w-full text-left space-y-1.5">
                 <div class="flex items-center justify-between gap-2 text-xs font-bold">
-                  <span class="truncate text-ink">${esc(item.name)}</span>
+                  <div class="flex items-center gap-2 min-w-0">
+                    <span class="font-mono-num text-[10px] font-extrabold ${idx === 0 ? 'text-gold' : 'text-inkMuted'} shrink-0">0${idx + 1}</span>
+                    <span class="truncate text-ink">${esc(item.name)}</span>
+                  </div>
                   <span class="font-mono-num text-[10.5px] text-inkMuted shrink-0">
-                    ${item.count} ${item.count === 1 ? 'título' : 'títulos'}${item.avg !== null ? ` · <strong class="text-gold">★${item.avg.toFixed(1)}</strong>` : ''}
+                    ${item.count}${item.avg !== null ? ` · <strong class="text-gold">★${item.avg.toFixed(1)}</strong>` : ''}
                   </span>
                 </div>
                 <div class="score-bar-track"><div class="score-bar-fill" style="width:${pct}%; background:linear-gradient(90deg,#9F1239,#F59E0B);"></div></div>
@@ -456,7 +601,7 @@ function openEntityMoviesModal(kind, name, idsCsv) {
                 </div>
                 <div class="min-w-0 flex-1">
                   <div class="font-display text-xs sm:text-sm font-extrabold text-ink truncate">${esc(m.title)}</div>
-                  <div class="font-mono-num text-[10px] text-inkMuted">${m.year || ''} ${m.dateWatched ? `· ${formatDisplayDate(m.dateWatched)}` : ''}</div>
+                  <div class="font-mono-num text-[10px] text-inkMuted">${m.year || ''} ${m.dateWatched ? `· ${formatShortDate(m.dateWatched)}` : ''}</div>
                 </div>
               </div>
               <span class="score-badge ${vs.isHiddenForMe ? 'is-high' : getScoreBadgeClass(m.ratingAvg)} shrink-0">
@@ -478,6 +623,9 @@ function openEntityMoviesModal(kind, name, idsCsv) {
   };
 }
 
+// =========================================================================
+// TOP 10 HISTÓRICO CON PODIO CINEMATOGRÁFICO (#1 HERO + #2/#3 DUO + #4-#10)
+// =========================================================================
 function buildTopRankingCardHtml(mediaType = 'movie', yearFilter = 'all') {
   const scope = uiState.statsTopScope || 'pair';
   const sorted = getSortedTopMovies(scope, mediaType, yearFilter);
@@ -487,6 +635,54 @@ function buildTopRankingCardHtml(mediaType = 'movie', yearFilter = 'all') {
   const hasAnyTies = sorted.tieGroups.length > 0;
   const titleSuffix = yearFilter !== 'all' ? ` · ${yearFilter}` : ' histórico';
 
+  const first = top10[0] || null;
+  const secondThird = top10.slice(1, 3);
+  const restRows = top10.slice(3);
+
+  const renderPodiumHero = (entry) => {
+    const m = entry.movie;
+    const rankStr = entry.isTied ? `#${entry.displayRank}=` : `#${entry.displayRank}`;
+    const imgUrl = m.backdropUrl || m.posterUrl;
+    const subLine = scope === 'pair'
+      ? `${profiles.sebas.initials} ${fmtScore(m.ratingSebas)} · ${profiles.raquel.initials} ${fmtScore(m.ratingRaquel)}`
+      : `${m.year || 'Filmoteca'}${m.ratingAvg !== null && !getMovieVoteState(m).isHiddenForMe ? ` · Media ${fmtScore(m.ratingAvg)}` : ''}`;
+    return `
+      <button type="button" data-action="open-movie-detail" data-id="${esc(m.id)}"
+        class="podium-hero-card btn-tap w-full text-left">
+        ${imgUrl ? `<img src="${esc(imgUrl)}" alt="${esc(m.title)}" loading="lazy" class="w-full h-full object-cover" />` : renderMoviePosterFallbackHtml(m, false)}
+        <div class="movie-backdrop-grad"></div>
+        <div class="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between gap-2">
+          <span class="podium-rank-pill is-gold">${rankStr} · TOP</span>
+          <span class="score-badge on-photo ${getScoreBadgeClass(entry.score)}"><span class="star-glyph">★</span> ${entry.score.toFixed(1)}</span>
+        </div>
+        <div class="absolute bottom-2.5 left-3 right-3">
+          <div class="font-display text-base sm:text-lg font-extrabold text-white truncate leading-tight">${esc(m.title)}</div>
+          <div class="font-mono-num text-[10.5px] text-white/80 mt-0.5">${esc(subLine)}</div>
+        </div>
+      </button>
+    `;
+  };
+
+  const renderPodiumDuo = (entry, idx) => {
+    const m = entry.movie;
+    const rankStr = entry.isTied ? `#${entry.displayRank}=` : `#${entry.displayRank}`;
+    const imgUrl = m.backdropUrl || m.posterUrl;
+    return `
+      <button type="button" data-action="open-movie-detail" data-id="${esc(m.id)}"
+        class="podium-duo-card btn-tap text-left">
+        ${imgUrl ? `<img src="${esc(imgUrl)}" alt="${esc(m.title)}" loading="lazy" class="w-full h-full object-cover" />` : renderMoviePosterFallbackHtml(m, false)}
+        <div class="movie-backdrop-grad"></div>
+        <div class="absolute top-2 left-2 right-2 flex items-center justify-between gap-1">
+          <span class="podium-rank-pill ${idx === 0 ? 'is-silver' : 'is-bronze'}">${rankStr}</span>
+          <span class="score-badge on-photo ${getScoreBadgeClass(entry.score)}" style="font-size:10.5px; padding:0.15rem 0.4rem;"><span class="star-glyph">★</span> ${entry.score.toFixed(1)}</span>
+        </div>
+        <div class="absolute bottom-2 left-2.5 right-2.5">
+          <div class="font-display text-xs font-extrabold text-white line-clamp-2 leading-tight">${esc(m.title)}</div>
+        </div>
+      </button>
+    `;
+  };
+
   return `
     <div class="card-pro p-4 space-y-3">
       <div class="flex items-start justify-between gap-2">
@@ -494,53 +690,63 @@ function buildTopRankingCardHtml(mediaType = 'movie', yearFilter = 'all') {
           <h3 class="font-display text-sm font-extrabold text-ink">Top 10${esc(titleSuffix)}</h3>
           <p class="text-[11px] text-inkMuted">
             ${unresolvedInTop.length > 0
-              ? `Hay ${unresolvedInTop.length} ${unresolvedInTop.length === 1 ? 'empate' : 'empates'} sin resolver en el Top`
-              : (hasAnyTies ? 'Orden desempatado y guardado en Sheets' : 'Sin empates en el Top 10')}
+              ? `${unresolvedInTop.length} ${unresolvedInTop.length === 1 ? 'empate pendiente' : 'empates pendientes'} de duelo`
+              : (hasAnyTies ? 'Orden desempatado y guardado' : 'Ranking sin empates')}
           </p>
         </div>
         ${hasAnyTies ? `
           <button type="button" data-action="open-tie-breaker" data-scope="${scope}" data-media="${mediaType}"
             class="btn-tap ${unresolvedInTop.length > 0 ? 'btn-gold-pro' : 'btn-secondary-pro'} px-3 py-1.5 rounded-xl text-[11px] font-extrabold shrink-0">
-            ${unresolvedInTop.length > 0 ? '⚔️ Desempatar' : '↕ Ordenar empates'}
+            ${unresolvedInTop.length > 0 ? '⚔️ Desempatar' : '↕ Empates'}
           </button>
         ` : ''}
       </div>
 
       <div class="seg-rail grid-cols-3">
-        <button type="button" data-stats-topscope="pair" class="seg-tab is-crimson btn-tap ${scope === 'pair' ? 'is-active' : ''}" style="height:30px; font-size:11.5px;">Pareja</button>
-        <button type="button" data-stats-topscope="sebas" class="seg-tab is-crimson btn-tap ${scope === 'sebas' ? 'is-active' : ''}" style="height:30px; font-size:11.5px;">${esc(profiles.sebas.name)}</button>
-        <button type="button" data-stats-topscope="raquel" class="seg-tab is-crimson btn-tap ${scope === 'raquel' ? 'is-active' : ''}" style="height:30px; font-size:11.5px;">${esc(profiles.raquel.name)}</button>
+        <button type="button" data-stats-topscope="pair" class="seg-tab is-crimson btn-tap ${scope === 'pair' ? 'is-active' : ''}" style="height:29px; font-size:11.5px;">Pareja</button>
+        <button type="button" data-stats-topscope="sebas" class="seg-tab is-crimson btn-tap ${scope === 'sebas' ? 'is-active' : ''}" style="height:29px; font-size:11.5px;">${esc(profiles.sebas.name)}</button>
+        <button type="button" data-stats-topscope="raquel" class="seg-tab is-crimson btn-tap ${scope === 'raquel' ? 'is-active' : ''}" style="height:29px; font-size:11.5px;">${esc(profiles.raquel.name)}</button>
       </div>
 
       ${top10.length > 0 ? `
-        <div class="space-y-1.5">
-          ${top10.map((entry) => {
-            const m = entry.movie;
-            const rankStr = entry.isTied ? `#${entry.displayRank}=` : `#${entry.displayRank}`;
-            const subLine = scope === 'pair'
-              ? `${profiles.sebas.initials} ${fmtScore(m.ratingSebas)} · ${profiles.raquel.initials} ${fmtScore(m.ratingRaquel)}`
-              : `${m.dateWatched ? formatDisplayDate(m.dateWatched) : (m.year || 'Filmoteca')}${m.ratingAvg !== null && !getMovieVoteState(m).isHiddenForMe ? ` · Media ${fmtScore(m.ratingAvg)}` : ''}`;
-            return `
-              <button type="button" data-action="open-movie-detail" data-id="${esc(m.id)}"
-                class="btn-tap w-full p-2.5 rounded-xl bg-surfaceAlt border flex items-center justify-between gap-2 text-left">
-                <div class="flex items-center gap-2.5 min-w-0 flex-1">
-                  <span class="font-mono-num text-xs font-extrabold text-center shrink-0 ${entry.displayRank <= 3 ? 'text-gold' : 'text-inkMuted'}" style="min-width:28px;">
-                    ${rankStr}
-                  </span>
-                  <div class="w-7 rounded-md overflow-hidden shrink-0 border" style="aspect-ratio:2/3;">
-                    ${m.posterUrl
-                      ? `<img src="${esc(m.posterUrl)}" alt="" loading="lazy" class="w-full h-full object-cover" />`
-                      : renderMoviePosterFallbackHtml(m, true)}
-                  </div>
-                  <div class="min-w-0 flex-1">
-                    <div class="font-display text-xs sm:text-sm font-extrabold text-ink truncate">${esc(m.title)}</div>
-                    <div class="font-mono-num text-[10px] text-inkMuted truncate">${esc(subLine)}</div>
-                  </div>
-                </div>
-                <span class="score-badge ${getScoreBadgeClass(entry.score)} shrink-0"><span class="star-glyph">★</span> ${entry.score.toFixed(1)}</span>
-              </button>
-            `;
-          }).join('')}
+        <div class="space-y-2">
+          ${first ? renderPodiumHero(first) : ''}
+          ${secondThird.length > 0 ? `
+            <div class="grid grid-cols-2 gap-2">
+              ${secondThird.map((e, i) => renderPodiumDuo(e, i)).join('')}
+            </div>
+          ` : ''}
+          ${restRows.length > 0 ? `
+            <div class="space-y-1.5 pt-0.5">
+              ${restRows.map((entry) => {
+                const m = entry.movie;
+                const rankStr = entry.isTied ? `#${entry.displayRank}=` : `#${entry.displayRank}`;
+                const subLine = scope === 'pair'
+                  ? `${profiles.sebas.initials} ${fmtScore(m.ratingSebas)} · ${profiles.raquel.initials} ${fmtScore(m.ratingRaquel)}`
+                  : `${m.dateWatched ? formatShortDate(m.dateWatched) : (m.year || 'Filmoteca')}${m.ratingAvg !== null && !getMovieVoteState(m).isHiddenForMe ? ` · Media ${fmtScore(m.ratingAvg)}` : ''}`;
+                return `
+                  <button type="button" data-action="open-movie-detail" data-id="${esc(m.id)}"
+                    class="btn-tap w-full p-2 rounded-xl bg-surfaceAlt border flex items-center justify-between gap-2 text-left">
+                    <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                      <span class="font-mono-num text-[11px] font-extrabold text-center text-inkMuted shrink-0" style="min-width:26px;">
+                        ${rankStr}
+                      </span>
+                      <div class="w-7 rounded-md overflow-hidden shrink-0 border" style="aspect-ratio:2/3; background:#141215;">
+                        ${m.posterUrl
+                          ? `<img src="${esc(m.posterUrl)}" alt="" loading="lazy" class="w-full h-full object-cover" />`
+                          : renderMoviePosterFallbackHtml(m, true)}
+                      </div>
+                      <div class="min-w-0 flex-1">
+                        <div class="font-display text-xs sm:text-sm font-extrabold text-ink truncate">${esc(m.title)}</div>
+                        <div class="font-mono-num text-[10px] text-inkMuted truncate">${esc(subLine)}</div>
+                      </div>
+                    </div>
+                    <span class="score-badge ${getScoreBadgeClass(entry.score)} shrink-0"><span class="star-glyph">★</span> ${entry.score.toFixed(1)}</span>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          ` : ''}
         </div>
       ` : `<div class="text-xs text-inkMuted text-center py-4">Aún no hay suficientes notas en este filtro.</div>`}
     </div>
@@ -991,13 +1197,13 @@ function renderStatsTab() {
     const d = st.avgSebas - st.avgRaquel;
     if (Math.abs(d) >= 0.05) {
       strictText = d < 0
-        ? `${profiles.sebas.name} es un poco más exigente`
-        : `${profiles.raquel.name} es un poco más exigente`;
+        ? `${profiles.sebas.name} es algo más exigente`
+        : `${profiles.raquel.name} es algo más exigente`;
     }
   }
 
   const maxBucket = Math.max(1, ...st.buckets.map((b) => Math.max(b.sebas, b.raquel)));
-  const wrappedBtnLbl = yearFilter !== 'all' ? `Wrapped ${yearFilter} PNG` : 'Wrapped / PNG';
+  const wrappedBtnLbl = yearFilter !== 'all' ? `Wrapped ${yearFilter}` : 'Wrapped PNG';
 
   container.innerHTML = `
     ${mediaSwitcherHtml}
@@ -1015,27 +1221,29 @@ function renderStatsTab() {
       </button>
     ` : ''}
 
-    <!-- Hero Afinidad de Pareja -->
+    <!-- Hero Afinidad de Pareja con Anillo Radial SVG -->
     <div class="hero-cinema p-4 sm:p-5 space-y-4 anim-in">
       <div class="hero-top-rail"></div>
-      <div class="flex items-start justify-between gap-3 relative z-10">
-        <div class="min-w-0">
-          <span class="font-mono-num text-[9.5px] font-bold uppercase tracking-widest text-amber-300">Afinidad de pareja${yearFilter !== 'all' ? ` · ${yearFilter}` : ''}</span>
-          <div class="flex items-baseline gap-2 mt-1">
-            <span class="font-display text-3xl font-extrabold text-white tabular-nums leading-none">${st.affinityPct !== null ? `${st.affinityPct}%` : '—'}</span>
-            ${st.meanAbsDiff !== null ? `<span class="font-mono-num text-xs font-semibold text-white/65">Δ medio ${st.meanAbsDiff.toFixed(2)}</span>` : ''}
+      <div class="flex items-center justify-between gap-3 relative z-10">
+        <div class="flex items-center gap-3.5 min-w-0 flex-1">
+          ${renderAffinityRingSvg(st.affinityPct)}
+          <div class="min-w-0 flex-1">
+            <span class="font-mono-num text-[9.5px] font-bold uppercase tracking-widest text-amber-300">Afinidad${yearFilter !== 'all' ? ` · ${yearFilter}` : ''}</span>
+            <div class="font-display text-base sm:text-lg font-extrabold text-white leading-tight mt-0.5 truncate">${esc(strictText)}</div>
+            <div class="font-mono-num text-[10.5px] text-white/70 mt-1">
+              ${st.meanAbsDiff !== null ? `Δ ${st.meanAbsDiff.toFixed(2)} · ` : ''}${st.exactMatches.length} acuerdos exactos
+            </div>
           </div>
-          <p class="text-xs text-white/75 mt-1">${esc(strictText)} · ${st.exactMatches.length} acuerdos exactos</p>
         </div>
 
         ${!wantTv ? `
-          <button type="button" data-action="open-recap-png" data-year="${esc(yearFilter)}" class="btn-tap btn-gold-pro px-3 py-1.5 rounded-xl text-[11px] font-extrabold shrink-0">
+          <button type="button" data-action="open-recap-png" data-year="${esc(yearFilter)}" class="btn-tap btn-gold-pro px-3 py-2 rounded-xl text-[11px] font-extrabold shrink-0">
             ${esc(wrappedBtnLbl)}
           </button>
         ` : ''}
       </div>
 
-      <div class="grid grid-cols-2 gap-2.5 pt-2 border-t border-white/10 relative z-10">
+      <div class="grid grid-cols-2 gap-2.5 pt-2.5 border-t border-white/10 relative z-10">
         <div class="p-2.5 rounded-xl bg-white/10 border border-white/10 flex items-center justify-between gap-2">
           <div class="flex items-center gap-2 min-w-0">
             ${renderAvatarHtml('sebas', 'w-7 h-7 text-[10px]')}
@@ -1084,71 +1292,98 @@ function renderStatsTab() {
       </div>
     </div>
 
-    <!-- Top 10 Ranking Histórico -->
+    <!-- Top 10 Ranking Histórico con Podio Cinematográfico -->
     ${buildTopRankingCardHtml(mediaType, yearFilter)}
 
-    <!-- ¿Quién elige mejores pelis? -->
-    ${buildProposalsCardHtml(st.proposals)}
-
-    <!-- Sagas y Franquicias (solo Pelis) -->
+    <!-- Sagas y Franquicias (Carrusel horizontal visual) -->
     ${!wantTv ? buildSagasCardHtml(st.sagas) : ''}
 
-    <!-- Estudios, Directores y Reparto -->
-    ${buildPeopleStudiosCardHtml(st)}
-
-    <!-- Vosotros vs el Mundo (Hot Takes) -->
+    <!-- Vosotros vs el Mundo (Escala visual 0-5 + Pósteres + Pestañas) -->
     ${buildHotTakesCardHtml(st.hotTakes)}
 
-    <!-- Obras Maestras (5.0 ambos) -->
+    <!-- Hall of Fame · Doble 5.0 (Estantería dorada de pósteres) -->
     ${st.doubleFives.length > 0 ? `
-      <div class="card-pro p-4 space-y-2.5" style="border-color:rgba(217,119,6,0.36);">
-        <div class="flex items-center justify-between gap-2">
+      <section class="space-y-2.5">
+        <div class="flex items-center justify-between gap-2 px-1">
           <div>
             <h3 class="font-display text-sm font-extrabold text-ink">Hall of Fame · Doble 5.0</h3>
-            <p class="text-[11px] text-inkMuted">Títulos en los que ambos pusisteis un 5.0</p>
+            <p class="text-[11px] text-inkMuted">Obras maestras en las que ambos pusisteis un 5.0</p>
           </div>
-          <span class="score-badge is-50"><span class="star-glyph">★</span> ${st.doubleFives.length}</span>
+          <span class="score-badge is-50 shrink-0"><span class="star-glyph">★</span> ${st.doubleFives.length}</span>
         </div>
-        <div class="flex flex-wrap gap-1.5">
+        <div class="snap-x-strip flex gap-2.5 overflow-x-auto no-scrollbar pb-1">
           ${st.doubleFives.map((m) => `
             <button type="button" data-action="open-movie-detail" data-id="${esc(m.id)}"
-              class="btn-tap chip-pill" style="border-color:rgba(217,119,6,0.35); color:var(--ink);">
-              <span class="star-glyph text-gold">★</span>
-              <span>${esc(m.title)}</span>
+              class="hof-poster-card btn-tap snap-start shrink-0 text-left">
+              <div class="hof-poster-box">
+                ${m.posterUrl
+                  ? `<img src="${esc(m.posterUrl)}" alt="${esc(m.title)}" loading="lazy" class="w-full h-full object-cover" />`
+                  : renderMoviePosterFallbackHtml(m, true)}
+                <span class="hof-star-corner"><span class="star-glyph">★</span></span>
+              </div>
+              <div class="font-display text-[10.5px] font-extrabold text-ink line-clamp-2 leading-tight mt-1.5 px-0.5">${esc(m.title)}</div>
             </button>
           `).join('')}
         </div>
-      </div>
+      </section>
     ` : ''}
 
-    <!-- Mayores Polémicas (Δ) -->
+    <!-- Mayores Polémicas (Δ) con Mini-Póster y Barra VS -->
     ${st.biggestClashes.length > 0 ? `
-      <div class="card-pro p-4 space-y-2.5">
+      <div class="card-pro p-4 space-y-3">
         <div class="flex items-center justify-between gap-2">
           <div>
             <h3 class="font-display text-sm font-extrabold text-ink">Mayores polémicas</h3>
-            <p class="text-[11px] text-inkMuted">Títulos con mayor diferencia de opinión</p>
+            <p class="text-[11px] text-inkMuted">Donde más saltaron chispas entre vuestras notas</p>
           </div>
           <span class="font-mono-num text-[10.5px] font-bold text-crimson">Top Δ</span>
         </div>
         <div class="space-y-2">
-          ${st.biggestClashes.map(({ movie: m, diff }) => `
-            <button type="button" data-action="open-movie-detail" data-id="${esc(m.id)}"
-              class="btn-tap w-full p-2.5 rounded-xl bg-surfaceAlt border flex items-center justify-between gap-2 text-left">
-              <div class="min-w-0 flex-1">
-                <div class="font-display text-xs sm:text-sm font-extrabold text-ink truncate">${esc(m.title)}</div>
-                <div class="font-mono-num text-[10.5px] text-inkMuted mt-0.5">
-                  <span style="color:${profiles.sebas.color}; font-weight:700;">${esc(profiles.sebas.name)} ${fmtScore(m.ratingSebas)}</span>
-                  ·
-                  <span style="color:${profiles.raquel.color}; font-weight:700;">${esc(profiles.raquel.name)} ${fmtScore(m.ratingRaquel)}</span>
+          ${st.biggestClashes.map(({ movie: m, diff }) => {
+            const pS = Math.round(((m.ratingSebas || 0) / 5) * 100);
+            const pR = Math.round(((m.ratingRaquel || 0) / 5) * 100);
+            return `
+              <button type="button" data-action="open-movie-detail" data-id="${esc(m.id)}"
+                class="btn-tap w-full p-2.5 rounded-2xl bg-surfaceAlt border flex items-center gap-3 text-left">
+                <div class="w-10 rounded-lg overflow-hidden shrink-0 border" style="aspect-ratio:2/3; background:#141215;">
+                  ${m.posterUrl
+                    ? `<img src="${esc(m.posterUrl)}" alt="" loading="lazy" class="w-full h-full object-cover" />`
+                    : renderMoviePosterFallbackHtml(m, true)}
                 </div>
-              </div>
-              <span class="score-badge is-low shrink-0">Δ ${diff.toFixed(1)}</span>
-            </button>
-          `).join('')}
+                <div class="min-w-0 flex-1 space-y-1.5">
+                  <div class="flex items-center justify-between gap-2">
+                    <div class="font-display text-xs sm:text-sm font-extrabold text-ink truncate">${esc(m.title)}</div>
+                    <span class="score-badge is-low shrink-0">Δ ${diff.toFixed(1)}</span>
+                  </div>
+                  <div class="grid grid-cols-2 gap-2">
+                    <div class="space-y-0.5">
+                      <div class="flex items-center justify-between font-mono-num text-[10px] font-bold">
+                        <span class="text-inkMuted">${esc(profiles.sebas.initials)}</span>
+                        <span style="color:${profiles.sebas.color};">${fmtScore(m.ratingSebas)}</span>
+                      </div>
+                      <div class="score-bar-track is-slim"><div class="score-bar-fill" style="width:${pS}%; background:${profiles.sebas.color};"></div></div>
+                    </div>
+                    <div class="space-y-0.5">
+                      <div class="flex items-center justify-between font-mono-num text-[10px] font-bold">
+                        <span class="text-inkMuted">${esc(profiles.raquel.initials)}</span>
+                        <span style="color:${profiles.raquel.color};">${fmtScore(m.ratingRaquel)}</span>
+                      </div>
+                      <div class="score-bar-track is-slim"><div class="score-bar-fill" style="width:${pR}%; background:${profiles.raquel.color};"></div></div>
+                    </div>
+                  </div>
+                </div>
+              </button>
+            `;
+          }).join('')}
         </div>
       </div>
     ` : ''}
+
+    <!-- ¿Quién elige mejores pelis? -->
+    ${buildProposalsCardHtml(st.proposals)}
+
+    <!-- Estudios, Directores y Reparto -->
+    ${buildPeopleStudiosCardHtml(st)}
 
     <!-- Distribución de Notas -->
     <div class="card-pro p-4 space-y-3">
@@ -1212,3 +1447,4 @@ window.computeCinemaStats = computeCinemaStats;
 window.renderStatsTab = renderStatsTab;
 window.openTopTieBreakerModal = openTopTieBreakerModal;
 window.openEntityMoviesModal = openEntityMoviesModal;
+window.openAllSagasModal = openAllSagasModal;
